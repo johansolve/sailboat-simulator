@@ -1,0 +1,19 @@
+{
+    "name": "sailboat-simulator",
+    "private": true,
+    "type": "module",
+    "imports": {
+        "#boat/*": "./boats/elan333/*"
+    },
+    "scripts": {
+        "build": "node tools/build.js",
+        "start": "esbuild --servedir=dist --serve=127.0.0.1:8123",
+        "lint": "jshint src boats tools/*.js",
+        "test": "node tools/polar.js"
+    },
+    "devDependencies": {
+        "esbuild": "^0.25.0",
+        "jshint": "^2.13.6",
+        "three": "0.188.0"
+    }
+}

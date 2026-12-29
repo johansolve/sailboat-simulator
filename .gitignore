@@ -1,0 +1,4 @@
+node_modules/
+dist/
+boats/private/
+.DS_Store

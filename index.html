@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{boat}} – seglingssimulator</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="lang.js" defer></script>
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <main id="view">
+        <canvas id="scene" tabindex="0" aria-label="Seglingsvy, dra för att panorera"></canvas>
+        <canvas id="fade" aria-hidden="true"></canvas>
+        <div id="loading" role="status">Riggar båten …</div>
+        <div id="topbar">
+            <fieldset class="seg" id="camera">
+                <legend>Kamera</legend>
+                <label><input type="radio" name="camera" value="tour" checked><span>Rundtur</span></label>
+                <label><input type="radio" name="camera" value="drone"><span>Drönare</span></label>
+                <label><input type="radio" name="camera" value="helm"><span>Rorsman</span></label>
+            </fieldset>
+            <fieldset class="seg" id="seat" hidden>
+                <legend>Plats</legend>
+                <label><input type="radio" name="seat" value="auto" checked><span>Lovart</span></label>
+                <label><input type="radio" name="seat" value="lee"><span>Lä</span></label>
+            </fieldset>
+            <button type="button" id="recenter">Centrera vyn</button>
+            <button type="button" id="pause" aria-pressed="false">Paus</button>
+            <button type="button" id="reset">Börja om</button>
+        </div>
+        <button type="button" id="fold" title="Dölj reglage" aria-label="Dölj reglage"><span>›</span></button>
+        <button type="button" id="mini" title="Visa reglage"><span>‹</span><small>Fart <i>knop</i></small><output id="bspMini"></output></button>
+        <p id="message" role="status"></p>
+        <p id="help">← → rodret · mellanslag midskepps · + − autopilot 10° · T slå · G gippa · C kamera · I instrument · dra och scrolla för vyn</p>
+    </main>
+    <aside id="panel" aria-label="Instrument och reglage">
+        <div class="col">
+            <section class="steer">
+                <canvas id="sailsteer" width="720" height="720" role="img" aria-label="Vindinstrument"></canvas>
+                <div class="corner tl"><small>AWA</small><output id="awa"></output></div>
+                <div class="corner tr"><small>TWA</small><output id="twa"></output></div>
+                <button type="button" class="corner bl" title="Byt vindenhet"><small>AWS <i class="wu">m/s</i></small><output id="aws"></output></button>
+                <button type="button" class="corner br" title="Byt vindenhet"><small>TWS <i class="wu">m/s</i></small><output id="tws"></output></button>
+            </section>
+            <section class="tiles">
+                <div class="big"><small>Fart <i>knop</i></small><output id="bsp"></output></div>
+                <div class="big"><small>VMG <i>knop</i></small><output id="vmg"></output></div>
+                <div><small>Krängning</small><output id="heel"></output></div>
+                <div><small>TWD</small><output id="twd"></output></div>
+                <div><small>COG</small><output id="cog"></output></div>
+                <div><small>SOG <i>kn</i></small><output id="sog"></output></div>
+                <div><small>Avdrift</small><output id="leeway"></output></div>
+                <div><small>Roder</small><output id="rudder"></output></div>
+                <div><small>Polar</small><output id="polar"></output></div>
+                <div><small>Logg <i>M</i></small><output id="log"></output></div>
+            </section>
+        </div>
+        <div class="col">
+            <section>
+                <h2 class="sr">Autopilot</h2>
+                <fieldset class="seg wide" id="pilot">
+                    <legend>Autopilot</legend>
+                    <label><input type="radio" name="pilot" value="manual"><span>Standby</span></label>
+                    <label><input type="radio" name="pilot" value="compass"><span>Auto</span></label>
+                    <label><input type="radio" name="pilot" value="awa" checked><span>Wind</span></label>
+                </fieldset>
+                <div class="line">
+                    <div class="auto" id="autorow">
+                        <button type="button" class="port" data-turn="-10">−10</button>
+                        <button type="button" class="port" data-turn="-1">−1</button>
+                        <output id="target"></output>
+                        <button type="button" class="stbd" data-turn="1">+1</button>
+                        <button type="button" class="stbd" data-turn="10">+10</button>
+                    </div>
+                    <button type="button" id="tack">Slå</button>
+                    <button type="button" id="gybe">Gippa</button>
+                </div>
+                <label class="slider inline" id="wheelrow">Ratt <output id="wheelOut"></output><input type="range" id="wheel" class="sides" min="-100" max="100" step="1" value="0"></label>
+            </section>
+            <section>
+                <h2 class="sr">Segel</h2>
+                <div class="line">
+                    <fieldset class="seg wide" id="reef">
+                        <legend>Storsegel</legend>
+                        <label><input type="radio" name="reef" value="0" checked><span>Helt</span></label>
+                        <label><input type="radio" name="reef" value="1"><span>1 rev</span></label>
+                        <label><input type="radio" name="reef" value="2"><span>2 rev</span></label>
+                        <label><input type="radio" name="reef" value="3"><span>Nere</span></label>
+                    </fieldset>
+                    <label class="check"><input type="checkbox" id="autotrim" checked> Autotrim</label>
+                </div>
+                <fieldset class="seg wide" id="head">
+                    <legend>Försegel</legend>
+                    <label><input type="radio" name="head" value="none"><span>Inget</span></label>
+                    <label><input type="radio" name="head" value="jib" checked><span>Fock</span></label>
+                    <label><input type="radio" name="head" value="code0"><span>Code 0</span></label>
+                    <label><input type="radio" name="head" value="gennaker"><span>Gennaker</span></label>
+                </fieldset>
+                <div class="pair">
+                    <div>
+                        <label class="slider">Storskot <output id="mainSheetOut"></output><input type="range" id="mainSheet" min="0" max="100" step="1"></label>
+                        <p class="hint" id="mainHint"></p>
+                    </div>
+                    <div>
+                        <label class="slider">Försegelskot <output id="headSheetOut"></output><input type="range" id="headSheet" min="0" max="100" step="1"></label>
+                        <p class="hint" id="headHint"></p>
+                    </div>
+                    <label class="slider">Skotvagn <output id="travellerOut"></output><input type="range" id="traveller" min="-100" max="100" step="1"></label>
+                    <label class="slider">Kick <output id="kickerOut"></output><input type="range" id="kicker" min="0" max="100" step="1"></label>
+                </div>
+            </section>
+            <section>
+                <h2 class="sr">Väder</h2>
+                <div class="pair">
+                    <label class="slider">Vind <output id="windOut"></output><input type="range" id="wind" class="wind" min="1" max="18" step="0.5" value="7"></label>
+                    <label class="slider">Vindriktning <output id="windDirOut"></output><input type="range" id="windDir" class="wind" min="0" max="355" step="5" value="225"></label>
+                    <label class="slider">Byighet <output id="gustOut"></output><input type="range" id="gust" class="wind" min="0" max="100" step="5" value="45"></label>
+                    <label class="slider">Våghöjd <output id="seaOut"></output><input type="range" id="sea" class="sea" min="0" max="3" step="0.1" value="0.6"></label>
+                </div>
+                <fieldset class="seg wide" id="light">
+                    <legend>Ljus</legend>
+                    <label><input type="radio" name="light" value="dag" checked><span>Dag</span></label>
+                    <label><input type="radio" name="light" value="kvall"><span>Kväll</span></label>
+                    <label><input type="radio" name="light" value="mulet"><span>Mulet</span></label>
+                </fieldset>
+            </section>
+        </div>
+    </aside>
+</body>
+</html>

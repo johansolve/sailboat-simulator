@@ -1,0 +1,1 @@
+{ "esversion": 11, "module": true, "browser": true, "node": true, "undef": true, "unused": true, "laxbreak": true, "loopfunc": true, "-W008": true }

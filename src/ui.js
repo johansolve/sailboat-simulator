@@ -1,4 +1,4 @@
-import { DEG, KN, REEFS, HEADSAILS, BOOM_MAX, polar, boomLimit, headLimit } from './physics.js';
+import { DEG, KN, REEFS, HEADSAILS, BOOM_MAX, RUDDER_MAX, polar, boomLimit, headLimit } from './physics.js';
 import { lang, tr, num } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -178,7 +178,7 @@ export class Panel {
         if (this.dirty < .1) { return; }
         const b = this.boat, o = b.out, c = b.control, k = 1 - Math.exp(-this.dirty / .55);
         this.dirty = 0;
-        const now = { awa: o.awa, twa: o.twa, twd: o.twd, cog: o.cog, hdg: b.heading, aws: o.aws, tws: o.tws, bsp: b.u / KN, sog: o.sog / KN, vmg: o.vmg / KN, heel: b.heel, lee: o.leeway, rud: b.rudder };
+        const now = { awa: o.awa, twa: o.twa, twd: o.twd, cog: o.cog, hdg: b.heading, aws: o.aws, tws: o.tws, bsp: b.u / KN, sog: o.sog / KN, vmg: o.vmg / KN, heel: b.heel, lee: o.leeway, rud: c.wheel * RUDDER_MAX };
         const ang = ['awa', 'twa', 'twd', 'cog', 'hdg'];
         if (!this.smooth) { this.smooth = { ...now }; }
         const s = this.smooth;
@@ -204,7 +204,7 @@ export class Panel {
         const p = polar(s.tws / KN, s.twa / DEG);
         set('polar', p > .5 && Math.abs(s.twa) > 35 * DEG && !b.turn ? Math.round(s.bsp / p * 100) + tr(' %') : '–');
         set('log', num(view.log / 1852, 2));
-        set('target', c.pilot === 'manual' ? 'Standby' : c.pilot === 'compass' ? compass(c.target) : side(c.target));
+        set('target', c.pilot === 'manual' ? tr('Hand') : c.pilot === 'compass' ? compass(c.target) : side(c.target));
         $('autorow').classList.toggle('off', c.pilot === 'manual');
         const act = document.activeElement;
         const put = (id, v) => { if (act !== $(id) || c.autoTrim || id === 'wheel' && c.pilot !== 'manual') { $(id).value = v; } paint($(id)); };

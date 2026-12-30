@@ -8,6 +8,7 @@ import { BoatView } from './boat.js';
 import { Panel } from './ui.js';
 import { Route } from './route.js';
 import { Tour } from './tour.js';
+import { Phone } from './phone.js';
 import { tr } from './i18n.js';
 
 const STEP = 1 / 60, VIEW = boatData.view;
@@ -53,6 +54,7 @@ function setCamera(mode) {
     document.getElementById('seat').hidden = mode !== 'helm';
     panel.check('camera', mode);
     if (mode === 'tour') {
+        phone.still();
         tour.start();
         startRoute();
     } else {
@@ -101,6 +103,20 @@ const panel = new Panel(boat, env, {
     sea: () => {
         clearTimeout(seaTimer);
         seaTimer = setTimeout(() => ocean.setSea(env.hs, env.twd), 250);
+    }
+});
+
+const phone = new Phone(boat, env, panel, {
+    fold,
+    look: (dx, dy, f) => {
+        tour.hold();
+        // away from the image itself the eyes on board follow the finger
+        look(cam.view === 'helm' ? -dx : dx, dy);
+        zoom(f);
+    },
+    // radians to the right and up, as if the phone were the camera
+    aim: (right, up) => {
+        if (cam.view === 'helm') { look(-right / .0035, up / .003); } else { look(right / .0055, -up / .004); }
     }
 });
 
@@ -156,6 +172,15 @@ const zoom = f => {
         cam.dist = d;
     } else { cam.fov = THREE.MathUtils.clamp((cam.fov || 70) * f, 28, 85); }
 };
+const look = (dx, dy) => {
+    if (cam.view !== 'helm') {
+        cam.az += dx * .0055;
+        cam.el = THREE.MathUtils.clamp(cam.el + dy * .004, -.04, 1.45);
+    } else {
+        cam.yaw += dx * .0035;
+        cam.tilt = THREE.MathUtils.clamp(cam.tilt + dy * .003, -1.1, 1.3);
+    }
+};
 canvas.addEventListener('pointermove', e => {
     const p = touches.get(e.pointerId);
     if (!p) { return; }
@@ -163,13 +188,7 @@ canvas.addEventListener('pointermove', e => {
     if (touches.size === 2) {
         const o = [...touches.entries()].find(([id]) => id !== e.pointerId)[1];
         zoom(Math.hypot(p[0] - o[0], p[1] - o[1]) / Math.max(Math.hypot(e.clientX - o[0], e.clientY - o[1]), 1));
-    } else if (cam.view !== 'helm') {
-        cam.az += dx * .0055;
-        cam.el = THREE.MathUtils.clamp(cam.el + dy * .004, -.04, 1.45);
-    } else {
-        cam.yaw += dx * .0035;
-        cam.tilt = THREE.MathUtils.clamp(cam.tilt + dy * .003, -1.1, 1.3);
-    }
+    } else { look(dx, dy); }
     p[0] = e.clientX;
     p[1] = e.clientY;
 });
@@ -299,6 +318,7 @@ function frame(ms) {
     }
     render(state.paused ? 0 : dt, dt);
     panel.update(dt, state);
+    phone.update(dt);
     // trade resolution for frame rate on slower machines
     slow += dt;
     if (++count === 90) {
@@ -323,7 +343,7 @@ view.load(boatFile.buffer.slice(boatFile.byteOffset, boatFile.byteOffset + boatF
     setCamera('tour');
     document.getElementById('loading').remove();
     // handle for automated checks
-    window.sim = { boat, env, cam, ocean, wind, panel, state, view, renderer, sky, scene, camera, route, tour, simulate, render, setCamera };
+    window.sim = { boat, env, cam, ocean, wind, panel, state, view, renderer, sky, scene, camera, route, tour, phone, simulate, render, setCamera };
     requestAnimationFrame(t => {
         last = t;
         requestAnimationFrame(frame);

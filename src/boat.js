@@ -397,7 +397,7 @@ export class BoatView {
         r.position.set(b.n, b.z, b.e);
         r.rotation.set(b.heel, -b.heading, b.pitch);
         const spin = (g, a) => g.quaternion.setFromAxisAngle(g.userData.axis, a);
-        spin(this.wheel, -b.rudder * 5.2);
+        spin(this.wheel, -b.control.wheel * .7 * 2 * Math.PI);
         spin(this.rudder, b.rudder);
         if (parts.windex) { spin(this.windex, -o.awa + parts.windex.angle * Math.PI / 180); }
         L.begin();

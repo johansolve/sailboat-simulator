@@ -9,8 +9,9 @@ A sailing simulator for the browser with a full 3D boat, instruments in the styl
 - Gusts, wind shifts, waves, heel, leeway, wake and spray
 - A tour where the boat sails a course by herself and picks the sails, filmed from outside and from the helm
 - English and Swedish, chosen from the browser language
+- A phone can be the wheel and the instruments, optional
 
-It is a static page: no server, account or network access is needed once it has loaded.
+It is a static page: no server, account or network access is needed once it has loaded. Only the phone remote needs a small relay.
 
 ## Run it
 
@@ -22,7 +23,7 @@ npm run build
 npm start
 ```
 
-Then open http://127.0.0.1:8123/. The build ends up in `dist/`. Upload the four files in it to any web host to publish the simulator, or open `dist/index.html` directly from disk. The browser needs WebGL 2.
+Then open http://127.0.0.1:8123/. The build ends up in `dist/`. Upload the files in it to any web host to publish the simulator, or open `dist/index.html` directly from disk. The browser needs WebGL 2.
 
 ## Controls
 
@@ -38,6 +39,22 @@ Then open http://127.0.0.1:8123/. The build ends up in `dist/`. Upload the four 
 Drag to look around, scroll or pinch to zoom. Click the wind speed to switch between m/s and knots. Add `?lang=en` or `?lang=sv` to the address to force a language.
 
 The simulator starts in the tour. Steering, changing sails or trimming hands the boat over to you.
+
+## Phone remote
+
+With a relay set up, the simulator gets a button that shows a QR code. Scan it, and the phone becomes the wheel, with autopilot, sails, wind, camera and instruments. Swipe to look around, or turn the phone itself. The panel on the big screen folds away, and comes back when the phone is disconnected. One phone at a time can steer. It keeps its place if it loses the line, but not for more than two minutes, and not if it is left untouched for ten. Disconnect in the simulator lets the next one in at once. Either way there is a new code to scan. If the phone disappears while steering by hand, the autopilot takes over.
+
+![The phone as wheel and instruments, and its camera tab](images/remote.jpg)
+
+The relay in `relay/` is a [Cloudflare Worker](https://developers.cloudflare.com/workers/) with a Durable Object and runs on the free plan. It introduces the two to each other, and carries the data only when they can not reach each other directly.
+
+The free plan allows [100,000 requests a day](https://developers.cloudflare.com/durable-objects/platform/pricing/), shared by all visitors. Connected directly, a phone hardly uses any. Through the relay every message counts, about 13 a second while the wheel is turning, so count on two hours or more of that a day. When the quota is used up, no new phones can connect until midnight UTC, and both sides say so. Phones with a direct connection carry on, and the simulator itself is not affected.
+
+1. In `relay/`, run `npm install`, `npx wrangler login` and `npm run deploy`. Note the address it prints.
+2. Run `npx wrangler secret put ORIGINS` and enter the address of your site, like `https://www.example.com`. Several are separated by spaces. The relay turns everyone else away.
+3. Write that address in a file called `relay.url` in the project folder, or set it as `RELAY`, and build again.
+
+Without an address the button and the phone's page are left out. The button is also hidden when the relay does not answer. To try it on one computer, run `npm run dev` in `relay/` and build with `RELAY=http://127.0.0.1:8787 npm run build`.
 
 ## Use your own boat
 
@@ -106,8 +123,12 @@ src/
   route.js        the skipper on the tour: course, sail changes and reefing
   tour.js         camera work on the tour
   ui.js           instruments and controls
+  phone.js        the simulator's side of the phone remote: QR code, commands and readings
+  remote.js       the phone's side: wheel, keys and instruments
+  link.js         connection between the two
   i18n.js         translations
   lang.js         small separate bundle that translates the page before app.js has loaded
+relay/            Cloudflare Worker that connects a phone to the simulator
 tools/
   build.js        bundles a boat and the code into dist/
   polar.js        run by npm test, this and the rest are described under Hull numbers
@@ -115,6 +136,8 @@ tools/
 images/           pictures for this page
 index.html        the page, build.js fills in the boat's name
 style.css
+remote.html       the phone's page
+remote.css
 dist/             the finished site, created by the build and ignored by git
 ```
 
@@ -131,6 +154,6 @@ The Elan 333 model is unofficial. Its shape has been recreated from photographs,
 - Code: [MIT](LICENSE)
 - The boat in `boats/elan333`: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Suggested credit: "Elan 333 3D model" by johansolve, https://github.com/johansolve/elan333-3d-model, CC BY 4.0
 
-Built with [three.js](https://threejs.org) (MIT).
+Built with [three.js](https://threejs.org) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (both MIT).
 
 ![Broad reach with gennaker](images/downwind.jpg)

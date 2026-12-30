@@ -1,1 +1,1 @@
-{ "esversion": 11, "module": true, "browser": true, "node": true, "undef": true, "unused": true, "laxbreak": true, "loopfunc": true, "-W008": true }
+{ "globals": { "RELAY": false, "crypto": false, "RTCPeerConnection": false }, "esversion": 11, "module": true, "browser": true, "node": true, "undef": true, "unused": true, "laxbreak": true, "loopfunc": true, "-W008": true }

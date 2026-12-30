@@ -26,7 +26,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr) var(--panel); backgr
 #loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); font-size: 1.25rem; color: var(--dim); }
 #topbar { position: absolute; top: 14px; left: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 #topbar legend { display: none; }
-#topbar .seg, #topbar button { background: rgb(11 16 20 / .72); }
+#topbar .seg, #topbar button:not(:active, [aria-pressed="true"]) { background: rgb(11 16 20 / .72); }
 #help, #message { position: absolute; left: 50%; translate: -50% 0; margin: 0; text-shadow: 0 1px 4px rgb(0 0 0 / .7); pointer-events: none; white-space: nowrap; }
 #help { bottom: 12px; width: max-content; max-width: calc(100% - 90px); font-size: .8rem; text-align: center; text-wrap: balance; white-space: normal; opacity: .85; }
 #message { top: 70px; font-size: 1.1rem; font-weight: 600; }
@@ -114,6 +114,15 @@ input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 16px; hei
 #mini { position: absolute; height: 72px; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; padding: 6px 14px; text-align: left; background: rgb(11 16 20 / .72); color: var(--text); }
 #mini span { grid-row: span 2; font-size: 1.5rem; color: var(--dim); }
 #mini output { font-size: 2.6rem; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+#phone[hidden] { display: none; }
+#phoneBox { width: min(340px, calc(100vw - 24px)); padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); text-align: center; }
+#phoneBox::backdrop { background: rgb(5 8 10 / .6); }
+#phoneBox h2 { display: block; font-size: 1.1rem; }
+#phoneBox p { margin: 12px 0; font-size: .92rem; line-height: 1.35; }
+#phoneBox .line { justify-content: center; gap: 10px; margin: 0; }
+#phoneBox .line button { width: auto; padding: 7px 16px; font-size: .88rem; background: var(--bg); }
+#phoneBox [hidden] { display: none; }
+#qr svg { display: block; width: 100%; background: #fff; border-radius: 8px; }
 /* folding: the panel keeps its size and slides out while its track closes */
 body, #panel, #topbar, #help, #fold, #mini { transition: .45s ease-in-out; transition-property: grid-template-columns, grid-template-rows, opacity, visibility; }
 body:not(.folded) #mini, .folded :is(#topbar, #help, #fold) { opacity: 0; visibility: hidden; }
@@ -138,7 +147,7 @@ body.folded { grid-template-columns: minmax(0, 1fr) 0px; }
     body.folded { grid-template-columns: minmax(0, 1fr); grid-template-rows: 100dvh 0dvh; }
     #view { height: 100%; }
     #panel { height: 48dvh; border-left: 0; border-top: 1px solid var(--line); }
-    #help { display: none; }
+    #help, #phone { display: none; }
     #fold { right: auto; left: 50%; bottom: 0; translate: -50% 0; height: auto; padding: 8px 26px; border: 1px solid var(--line); border-bottom: 0; border-radius: 9px 9px 0 0; }
     #fold span, #mini span { display: block; rotate: 90deg; }
 }

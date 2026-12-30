@@ -1,7 +1,7 @@
 // Builds the page into dist/: node tools/build.js [boat folder], default is the one in package.json
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -11,17 +11,23 @@ const swap = {
     name: 'boat',
     setup(b) { b.onResolve({ filter: /^#boat\// }, a => ({ path: resolve(dir, a.path.slice(6)) })); }
 };
-const hash = f => createHash('sha256').update(readFileSync('dist/' + f)).digest('hex').slice(0, 8);
+// address of the relay for the phone remote, without it the remote is left out
+const relay = (process.env.RELAY || (existsSync('relay.url') ? readFileSync('relay.url', 'utf8') : '')).trim().replace(/\/$/, '');
+const hash = f => createHash('sha256').update(readFileSync('dist/' + f)).digest('hex').slice(0, 10);
 
 async function run() {
     const boat = (await import(pathToFileURL(resolve(dir, 'boat.js')))).default;
-    await build({ entryPoints: { app: 'src/main.js', lang: 'src/lang.js' }, bundle: true, minify: true, format: 'iife', loader: { '.glb': 'binary' }, plugins: [swap], outdir: 'dist' });
-    writeFileSync('dist/style.css', readFileSync('style.css'));
+    await build({ entryPoints: { app: 'src/main.js', lang: 'src/lang.js', ...relay && { remote: 'src/remote.js' } }, define: { RELAY: JSON.stringify(relay) }, bundle: true, minify: true, format: 'iife', loader: { '.glb': 'binary' }, plugins: [swap], outdir: 'dist' });
+    if (!relay) { for (const f of ['remote.html', 'remote.css', 'remote.js']) { rmSync('dist/' + f, { force: true }); } }
+    const styles = ['style.css', ...relay ? ['remote.css'] : []], pages = ['index.html', ...relay ? ['remote.html'] : []];
+    for (const f of styles) { writeFileSync('dist/' + f, readFileSync(f)); }
     // content hash on the links, so browsers fetch changed files
     const title = boat.name.replace(/[&<]/g, c => ({ '&': '&amp;', '<': '&lt;' })[c]);
-    writeFileSync('dist/index.html', readFileSync('index.html', 'utf8').replace('{{boat}}', () => title)
-        .replace(/(href|src)="(style\.css|lang\.js|app\.js)"/g, (m, attr, f) => `${attr}="${f}?v=${hash(f)}"`));
-    console.log(`${boat.name}: dist/ ready`);
+    for (const page of pages) {
+        writeFileSync('dist/' + page, readFileSync(page, 'utf8').replace('{{boat}}', () => title)
+            .replace(/(href|src)="(style\.css|remote\.css|lang\.js|app\.js|remote\.js)"/g, (m, attr, f) => `${attr}="${f}?v=${hash(f)}"`));
+    }
+    console.log(`${boat.name}: dist/ ready${relay ? ', phone remote over ' + relay : ', no phone remote'}`);
 }
 
 if (existsSync(dir + '/boat.js') && existsSync(dir + '/boat.glb')) {

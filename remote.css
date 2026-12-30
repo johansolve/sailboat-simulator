@@ -1,0 +1,76 @@
+:root { color-scheme: dark; --bg: #0b1014; --card: #1a232a; --line: #26313a; --text: #e8eef2; --dim: #93a3af; --accent: #f29a2e; --app: #4fb4ff; --true: #ffd23e; --port: #ff5a52; --stbd: #35d07f; accent-color: var(--accent); }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+body { display: grid; grid-template-rows: auto minmax(150px, 1fr) auto auto auto; gap: 8px; max-width: 560px; margin: auto; padding: 8px 12px 12px; background: var(--bg); color: var(--text); font: 16px/1.25 "Avenir Next", "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html { background: var(--bg); }
+output { font-variant-numeric: tabular-nums; }
+header { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); text-align: center; }
+header div + div { border-left: 1px solid var(--line); }
+/* in line with VMG and Polar below */
+header div:first-child { text-align: left; }
+header div:last-child { text-align: right; }
+header span, header small, #perf span, #perf small { display: block; font-size: 13px; color: var(--dim); }
+header output, #perf output { font-size: 27px; font-weight: 600; line-height: 1.1; }
+.app output { color: var(--app); }
+.tru output { color: var(--true); }
+#perf { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-content: space-between; pointer-events: none; }
+#perf div:nth-child(even) { text-align: right; }
+#perf { grid-area: 2 / 1 / 4 / 2; margin-bottom: -5px; }
+#wheel { grid-area: 2 / 1; }
+#wheel { width: 100%; height: 100%; min-height: 0; touch-action: none; cursor: grab; }
+#wheel text { font: 600 13px/1 "Avenir Next", "Segoe UI", system-ui, sans-serif; text-anchor: middle; fill: var(--dim); }
+#wheel #twaMark text, #wheel #awaMark text { fill: #0b1014; font-size: 14px; }
+#wheel #hdg { fill: var(--text); font-size: 24px; }
+#bar { grid-area: 3 / 1; position: relative; height: 8px; margin: -5px 76px 0; border-radius: 4px; background: var(--card); overflow: hidden; }
+#bar::after { content: ""; position: absolute; inset: 0 calc(50% - 1px); background: var(--text); }
+#bar b { position: absolute; inset: 0; transform-origin: 50%; clip-path: inset(0 0 0 50%); }
+#tabs, .keys { display: grid; gap: 8px; }
+#tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.key { position: relative; display: grid; place-items: center; height: 54px; border-radius: 9px; background: var(--card); border: 1px solid #34424d; font-weight: 600; text-align: center; overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.key { align-content: center; }
+.helm { grid-auto-flow: column; justify-content: center; gap: 5px; }
+#helm { width: 28px; height: 26px; margin-right: -5px; fill: currentColor; stroke: currentColor; stroke-linecap: round; }
+.key:not(.on) #helm, #seat:not(.aboard) .key:nth-child(-n + 2) { display: none; }
+#helm path { fill: none; stroke-width: 1.5; }
+#helm #helmBlade { stroke-width: 5; }
+.key small { font-size: 13px; line-height: 1.1; }
+.key small:empty { display: none; }
+.key:active { background: #34424d; }
+.key.on { background: var(--accent); border-color: var(--accent); color: #14191d; }
+.key:focus-within:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
+.tap { position: relative; overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tap:has(:focus-visible) { outline: 2px solid var(--text); }
+.key input, .tap input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: .011; }
+#tabs { gap: 0; }
+#tabs .key { height: 44px; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--dim); }
+#tabs .on { color: var(--text); border-color: var(--accent); }
+main { height: 194px; }
+/* over the two autopilot keys */
+#pilots { display: flex; align-items: center; gap: 8px; width: calc((200% - 8px) / 3); height: 12px; margin: 0 0 -4px auto; font-size: 13px; line-height: 1; color: var(--dim); }
+#pilots::before, #pilots::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+section { display: grid; gap: 8px; align-content: start; }
+section[hidden] { display: none; }
+section label { display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 15px; }
+section label output { color: var(--dim); }
+input[type=range] { grid-column: 1 / -1; width: 100%; height: 26px; margin: 0; }
+#p4 { gap: 1px; }
+#p4 .key { height: 40px; font-size: 14px; }
+#p3 .key { height: 40px; font-size: 14px; }
+#seat { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+#camera { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 8px; }
+#p3 #aim .key { height: 98px; padding: 0 4px; gap: 9px; background: none; border: 0; color: var(--text); font-weight: 400; }
+/* drawn, the real switch lies transparent on top */
+#aim i { width: 50px; height: 30px; padding: 3px; border-radius: 15px; background: #34424d; transition: background .2s; }
+#aim i::after { content: ''; display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: translate .2s; }
+#aim .on i { background: var(--accent); }
+#aim .on i::after { translate: 20px; }
+#pad { display: grid; place-items: center; height: 98px; padding: 0 16px; text-align: center; border: 1px dashed #34424d; border-radius: 9px; font-size: 13px; color: var(--dim); touch-action: none; cursor: grab; }
+#p2 { gap: 16px; }
+#p1 .key { font-size: 15px; }
+#wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; background: rgb(11 16 20 / .88); text-align: center; font-size: 18px; }
+#wait[hidden], #retry[hidden] { display: none; }
+#wait p { margin: 0; max-width: 18em; }
+#retry { padding: 12px 22px; font: inherit; font-weight: 600; color: #14191d; background: var(--accent); border: 0; border-radius: 9px; }

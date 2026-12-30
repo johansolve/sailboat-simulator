@@ -54,6 +54,55 @@ const EN = {
     'Dag': 'Day',
     'Kväll': 'Evening',
     'Mulet': 'Overcast',
+    // phone remote
+    'fjärrkontroll': 'remote',
+    'Styr med mobilen': 'Steer with your phone',
+    'Koppla från': 'Disconnect',
+    'Stäng': 'Close',
+    'QR-kod till fjärrkontrollen': 'QR code to the remote',
+    'Skanna koden med mobilens kamera. En mobil i taget kan styra.': 'Scan the code with the camera of your phone. One phone at a time can steer.',
+    'Mobilen är ansluten. Koppla från för att släppa in en annan.': 'The phone is connected. Disconnect to let another one in.',
+    'Mobilen är borta. Platsen hålls i två minuter, koppla från för att släppa in en annan direkt.': 'The phone is away. Its place is held for two minutes, disconnect to let another one in at once.',
+    'Mobilen är bortkopplad, nästa kan ansluta': 'The phone is disconnected, the next one can join',
+    'Mobilen är ansluten': 'The phone is connected',
+    'Mobilen styr en annan flik': 'The phone is steering another tab',
+    'Mobilen tappade kontakten, autopiloten tar över': 'Lost the phone, the autopilot takes over',
+    'Ansluter …': 'Connecting …',
+    'För mycket trafik, anslutningen stängdes.': 'Too much traffic, the connection was closed.',
+    'Tappade kontakten, försöker igen …': 'Lost contact, trying again …',
+    'Väntar på simulatorn. Skanna en ny kod om det dröjer.': 'Waiting for the simulator. Scan a new code if it takes long.',
+    'Någon annan styr redan. Be dem koppla från.': 'Someone else is already steering. Ask them to disconnect.',
+    'Bortkopplad. Skanna en ny kod i simulatorn.': 'Disconnected. Scan a new code in the simulator.',
+    'Fjärrkontrollen är öppen i en annan flik.': 'The remote is open in another tab.',
+    'Skanna QR-koden i simulatorn för att styra.': 'Scan the QR code in the simulator to steer.',
+    'Får ingen kontakt med reläet, försöker igen. Dagskvoten kan vara slut, den nollställs klockan ': 'No contact with the relay, trying again. Its daily quota may be used up, it starts over at ',
+    'Försök igen': 'Try again',
+    'Handstyr': 'Helm',
+    'Kurs': 'Heading',
+    'Slag': 'Tack',
+    'Gipp': 'Gybe',
+    'Lutning': 'Heel',
+    'styrbord': 'starboard',
+    'babord': 'port',
+    'Styr': 'Steer',
+    'Vy': 'View',
+    'Vrid telefonen': 'Turn the phone',
+    'Mobilen släpper inte fram rörelser': 'The phone does not share its motion',
+    'Dra för att vrida, nyp för att zooma': 'Drag to turn, pinch to zoom',
+    'Känsla': 'Feel',
+    'Full stor': 'Full main',
+    'Rev 1': 'Reef 1',
+    'Rev 2': 'Reef 2',
+    'Ingen stor': 'No main',
+    'Vindstyrka': 'Wind strength',
+    'Rörelsemängd': 'Momentum',
+    'Friktion': 'Friction',
+    'Vattentryck på rodret': 'Water pressure on the rudder',
+    'Hack': 'Notch',
+    'Klickljud': 'Clicks',
+    'Vindros': 'Wind dial',
+    'Återställ': 'Reset',
+    'Ratt, dra runt för att styra': 'Wheel, drag it round to steer',
     // readouts and messages
     ' %': '%',
     ' BB': ' P',
@@ -92,6 +141,9 @@ const pick = () => {
 
 export const lang = pick();
 export const tr = s => lang === 'sv' ? s : EN[s] ?? s;
+// the free plan's quotas start over at midnight UTC
+export const noRelay = () => tr('Får ingen kontakt med reläet, försöker igen. Dagskvoten kan vara slut, den nollställs klockan ')
+    + new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) + '.';
 export const num = (x, n) => {
     const s = x.toFixed(n).replace('-', '−');
     return lang === 'sv' ? s.replace('.', ',') : s;
@@ -100,7 +152,7 @@ export const num = (x, n) => {
 export function translatePage() {
     if (lang === 'sv') { return; }
     document.documentElement.lang = lang;
-    document.title = document.title.replace(/seglingssimulator$/, tr);
+    document.title = document.title.replace(/seglingssimulator$|fjärrkontroll$/, tr);
     document.querySelectorAll('[aria-label]').forEach(e => e.setAttribute('aria-label', tr(e.getAttribute('aria-label'))));
     document.querySelectorAll('[title]').forEach(e => { e.title = tr(e.title); });
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

@@ -28,11 +28,21 @@
             <button type="button" id="recenter">Centrera vyn</button>
             <button type="button" id="pause" aria-pressed="false">Paus</button>
             <button type="button" id="reset">Börja om</button>
+            <button type="button" id="phone" hidden>Styr med mobilen</button>
         </div>
         <button type="button" id="fold" title="Dölj reglage" aria-label="Dölj reglage"><span>›</span></button>
         <button type="button" id="mini" title="Visa reglage"><span>‹</span><small>Fart <i>knop</i></small><output id="bspMini"></output></button>
         <p id="message" role="status"></p>
         <p id="help">← → rodret · mellanslag midskepps · + − autopilot 10° · T slå · G gippa · C kamera · I instrument · dra och scrolla för vyn</p>
+        <dialog id="phoneBox" aria-labelledby="phoneTitle">
+            <h2 id="phoneTitle">Styr med mobilen</h2>
+            <div id="qr"></div>
+            <p id="phoneState" role="status"></p>
+            <div class="line">
+                <button type="button" id="phoneOff">Koppla från</button>
+                <button type="button" id="phoneClose">Stäng</button>
+            </div>
+        </dialog>
     </main>
     <aside id="panel" aria-label="Instrument och reglage">
         <div class="col">
@@ -61,9 +71,9 @@
                 <h2 class="sr">Autopilot</h2>
                 <fieldset class="seg wide" id="pilot">
                     <legend>Autopilot</legend>
-                    <label><input type="radio" name="pilot" value="manual"><span>Standby</span></label>
-                    <label><input type="radio" name="pilot" value="compass"><span>Auto</span></label>
-                    <label><input type="radio" name="pilot" value="awa" checked><span>Wind</span></label>
+                    <label><input type="radio" name="pilot" value="manual"><span>Hand</span></label>
+                    <label><input type="radio" name="pilot" value="compass"><span>Kurs</span></label>
+                    <label><input type="radio" name="pilot" value="awa" checked><span>Vind</span></label>
                 </fieldset>
                 <div class="line">
                     <div class="auto" id="autorow">

@@ -25,6 +25,7 @@ const MASS = H.mass, MX = MASS * 1.05, MY = MASS * 1.65, IZ = H.yawInertia, IX =
 // damping was tuned on a 5.5 tonne boat
 const SIZE = MASS / 5500, YAW = IZ / 57000, ROLL = IX / 17500;
 
+export const RUDDER_MAX = 40 * DEG;     // with the wheel hard over
 export const HEADSAILS = { none: { area: 0, cl: 0, ap: 15, d0: 0, d1: 0, tw0: 0, tw1: 0, x: 2.5, z: 5, chord: 1, shadow: 0, name: 'Inget' }, ...boatData.headsails };
 // sails set deeper off the wind and stand a larger angle of attack
 const attack = (sail, awa) => Array.isArray(sail.ap) ? interp(awa, ...sail.ap) : sail.ap;
@@ -77,7 +78,7 @@ export class Boat {
     reset(heading = 0) {
         Object.assign(this, {
             n: 0, e: 0, heading, u: 2, v: 0, r: 0, heel: 0, p: 0,
-            z: 0, vz: 0, pitch: 0, q: 0, rudder: 0,
+            z: 0, vz: 0, pitch: 0, q: 0, rudder: 0, trim: 0,
             boom: 0, headAngle: 0, pass: 1, passTo: 1, wide: 0, reefPos: this.control.reef, headType: this.control.head, headSet: this.control.head === 'none' ? 0 : 1,
             integ: 0, turn: 0, prep: 0, time: 0, slam: 0
         });
@@ -110,9 +111,12 @@ export class Boat {
     pilot(dt) {
         const c = this.control, f = this.filt;
         if (c.pilot === 'manual') {
-            this.integ = 0;
             this.turn = 0;
-            this.rudder = approach(this.rudder, clamp(c.wheel, -1, 1) * 35 * DEG, 55 * DEG * dt);
+            // a balanced boat: with the wheel amidships a hidden trim takes the helm load and she keeps her course
+            const centred = clamp(1 - Math.abs(c.wheel) * RUDDER_MAX / (2 * DEG), 0, 1) * clamp(this.u - .5, 0, 1), hold = -this.r * centred;
+            this.trim = clamp(this.trim + hold * 1.5 * dt, -10 * DEG, 10 * DEG);
+            this.integ = this.trim;
+            this.rudder = approach(this.rudder, clamp(c.wheel, -1, 1) * RUDDER_MAX + this.trim + hold, 110 * DEG * dt);
             return;
         }
         // positive error: turn to starboard
@@ -140,7 +144,8 @@ export class Boat {
         let cmd = clamp((err * .95 - this.r * (this.turn ? this.damp : 1.5)) * speed + this.integ, -lim, lim);
         if (this.u < -.15) { cmd = -Math.sign(err) * 30 * DEG; }
         this.rudder = approach(this.rudder, cmd, (this.turn ? 24 : 16) * DEG * dt);
-        c.wheel = this.rudder / (35 * DEG);
+        this.trim = this.integ;
+        c.wheel = (this.rudder - this.trim) / RUDDER_MAX;
     }
 
     autoTrim(dt) {

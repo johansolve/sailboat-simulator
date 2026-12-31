@@ -192,12 +192,19 @@ canvas.addEventListener('pointermove', e => {
     p[0] = e.clientX;
     p[1] = e.clientY;
 });
-for (const n of ['pointerup', 'pointercancel']) {
-    canvas.addEventListener(n, e => {
-        touches.delete(e.pointerId);
-        if (!touches.size) { canvas.classList.remove('drag'); }
-    });
-}
+const letGo = id => {
+    touches.delete(id);
+    if (!touches.size) { canvas.classList.remove('drag'); }
+    if (canvas.hasPointerCapture(id)) { canvas.releasePointerCapture(id); }
+};
+for (const n of ['pointerup', 'pointercancel']) { canvas.addEventListener(n, e => letGo(e.pointerId)); }
+// a mouse button released outside the window may never be reported, least of all in an iframe
+let mouse = null;
+canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { mouse = e.pointerId; } });
+document.addEventListener('pointermove', e => {
+    if (e.pointerId === mouse && touches.has(mouse) && (!e.buttons || e.clientX < 0 || e.clientY < 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight)) { letGo(mouse); }
+}, true);
+addEventListener('blur', () => letGo(mouse));
 canvas.addEventListener('wheel', e => {
     e.preventDefault();
     zoom(Math.exp(e.deltaY * .0012));

@@ -10,7 +10,9 @@ const store = {
     get() { try { return sessionStorage.getItem(KEY); } catch { return null; } },
     set(v) { try { if (v) { sessionStorage.setItem(KEY, v); } else { sessionStorage.removeItem(KEY); } } catch { /* not remembered */ } }
 };
-const PILOTS = ['compass', 'awa'], RADIOS = { view: 'camera', seat: 'seat' }, SLIDERS = ['wind', 'gust'], SILENCE = 6;
+// during the course only these count
+const COURSE = ['alive', 'wheel', 'sheet', 'main', 'jib', 'learn', 'look', 'centre', 'seat', 'view', 'course', 'bye'], LEARN = ['show', 'again', 'next', 'lock'];
+const PILOTS = ['compass', 'awa'], RADIOS = { view: 'camera', seat: 'seat' }, SLIDERS = ['wind', 'windDir', 'gust', 'sea'], SILENCE = 6;
 // the place is free again when the phone has been away, or connected but untouched, for this long (ms)
 const AWAY = 2 * 60e3, IDLE = 10 * 60e3;
 
@@ -19,7 +21,8 @@ export class Phone {
         Object.assign(this, { boat, env, panel, ...act, swipe: [0, 0, 0, 0, 0], link: null, on: false, own: false, wheel: 0, seq: -1, grip: 0, spent: 0, quiet: 0, wait: 0 });
         available().then(ok => {
             $('phone').hidden = !ok;
-            if (ok && store.get()) { this.start(); }
+            // the big screen may be out of reach: ?phone in the address shows the code at once
+            if (ok && store.get()) { this.start(); } else if (ok && new URLSearchParams(location.search).has('phone')) { this.invite(); }
         });
         $('phone').addEventListener('click', async () => {
             if (!this.link) { await this.start(); }
@@ -32,8 +35,30 @@ export class Phone {
         });
         $('phoneBox').addEventListener('close', () => {
             // nobody scanned it: do not keep a line open for nothing
-            if (this.link && !this.met) { this.stop(); }
+            if (this.link && !this.met && !$('phoneBox').open) { this.stop(); }
         });
+        for (const type of ['pointerdown', 'keydown']) { addEventListener(type, () => { this.touched = true; }, true); }
+        document.addEventListener('visibilitychange', () => this.stayAwake());
+    }
+
+    // a new code without anyone at the big screen
+    async invite() {
+        if (!$('phoneBox').open) { $('phoneBox').showModal(); }
+        if (!this.link) { await this.start(); }
+    }
+
+    // nobody touches the computer while the phone is used
+    async stayAwake() {
+        if (!this.on) {
+            if (this.awake) { this.awake.release(); }
+            this.awake = null;
+        } else if (!document.hidden && (!this.awake || this.awake.released)) {
+            try {
+                const lock = await navigator.wakeLock.request('screen');
+                // the phone may have left meanwhile
+                if (!this.on || this.awake && !this.awake.released) { lock.release(); } else { this.awake = lock; }
+            } catch { /* not supported or not now */ }
+        }
     }
 
     async start() {
@@ -82,6 +107,7 @@ export class Phone {
         store.set(null);
         this.lost();
         this.on = false;
+        this.stayAwake();
         if (this.hid && document.body.classList.contains('folded')) { this.fold(); }
         // let the goodbye out first
         setTimeout(() => link.close(), 300);
@@ -100,6 +126,7 @@ export class Phone {
         this.stop();
         $('phoneBox').close();
         this.panel.say(tr('Mobilen är bortkopplad, nästa kan ansluta'));
+        if (!this.touched) { this.invite(); }
     }
 
     peer(on) {
@@ -108,6 +135,7 @@ export class Phone {
         this.quiet = 0;
         if (on) {
             this.met = true;
+            if (!this.joined) { this.touched = false; }
             store.set(this.key);
             // the phone has the instruments; once per phone, so that the user can bring the panel back
             if (!this.joined && !document.body.classList.contains('folded')) {
@@ -122,15 +150,18 @@ export class Phone {
         } else {
             this.lost();
         }
+        this.stayAwake();
         this.show();
     }
 
-    // nobody at the wheel: the autopilot keeps the course
+    // nobody at the wheel: the autopilot keeps the course, unless the wheel is locked
     lost() {
         if (this.steering()) {
             this.spent = this.grip;
-            this.panel.setPilot('compass');
-            this.panel.say(tr('Mobilen tappade kontakten, autopiloten tar över'));
+            if (!this.course.on || !this.course.locked) {
+                this.panel.setPilot('compass');
+                this.panel.say(tr('Mobilen tappade kontakten, autopiloten tar över'));
+            }
         }
         this.own = false;
     }
@@ -146,6 +177,7 @@ export class Phone {
     }
 
     show() {
+        document.body.classList.toggle('phoned', this.on);
         $('phone').setAttribute('aria-pressed', this.on);
         $('qr').hidden = this.on || this.down;
         $('phoneOff').hidden = !this.met && !this.on;
@@ -159,17 +191,33 @@ export class Phone {
         this.heard = Date.now();
         if (m.do !== 'alive') { this.used = this.heard; }
         if (!late) { this.seq = m.n; }
+        // the tour would end the course
+        if (this.course.on && (!COURSE.includes(m.do) || v === 'tour')) { return; }
         switch (m.do) {
         case 'wheel':
-            if (!Number.isFinite(v) || late) { return; }
+            if (!Number.isFinite(v) || late || this.course.steered) { return; }
             if (!this.steering()) {
                 // a wheel still turning after someone else took over does not count, only a new grip
                 if (m.grip === this.spent) { return; }
+                // the grip that ends a demonstration does only that, the wheel starts over from the middle
+                if (this.course.take()) {
+                    this.spent = m.grip;
+                    return;
+                }
                 p.setPilot('manual');
             }
+            if (m.grip !== this.grip) { this.course.locked = false; }
             this.own = true;
             this.grip = m.grip;
             this.wheel = this.boat.control.wheel = Math.min(Math.max(v, -1), 1);
+            break;
+        case 'sheet':
+        case 'main':
+        case 'jib':
+            if (Number.isFinite(v) && !late) { this.course.set(m.do, v); }
+            break;
+        case 'learn':
+            if (this.course.on && LEARN.includes(v)) { this.course[v](); }
             break;
         case 'pilot':
             if (PILOTS.includes(v)) { p.setPilot(v); }
@@ -208,11 +256,32 @@ export class Phone {
             $('recenter').click();
             break;
         case 'wind':
+        case 'windDir':
         case 'gust':
-            if (SLIDERS.includes(m.do) && Number.isFinite(v)) {
+        case 'sea':
+            if (Number.isFinite(v)) {
                 $(m.do).value = v;
                 $(m.do).dispatchEvent(new Event('input'));
             }
+            break;
+        case 'course':
+            if (v === 'open') {
+                if (!this.course.on) { this.course.open(); }
+            } else if (v === 'leave') {
+                this.course.leave();
+            } else if (v === 'restart' && this.course.on) {
+                this.course.restart();
+            } else if (Number.isInteger(v)) { this.course.open(v); }
+            break;
+        case 'pause':
+            this.pause();
+            break;
+        case 'reset':
+            this.reset();
+            break;
+        case 'bye':
+            this.stop();
+            this.invite();
             break;
         }
     }
@@ -235,12 +304,13 @@ export class Phone {
         if (this.wait > 0) { return; }
         // sparse over the relay, it has a daily quota
         this.wait = this.quiet > SILENCE ? 5 : this.link.direct ? .1 : .3;
-        const b = this.boat, c = b.control, f = b.filt, r = (x, n = 3) => +x.toFixed(n);
+        const b = this.boat, c = b.control, f = b.filt || b.out, r = (x, n = 3) => +x.toFixed(n);
         this.link.send({
             u: r(b.u), hdg: r(b.heading), awa: r(f.awa), twa: r(f.twa), twd: r(f.twd), tws: r(f.tws), aws: r(f.aws), heel: r(f.heel), vmg: r(b.out.vmg),
             wheel: r(c.wheel), own: this.steering(), pilot: c.pilot, target: r(c.target, 4), turn: b.turn, head: c.head, reef: REEFS.indexOf(c.reef),
             boom: r(b.boom), reefPos: r(b.reefPos, 2), headType: b.headType, headSet: r(b.headSet, 2), headAngle: r(b.headAngle),
-            view: picked('camera'), seat: picked('seat'), wind: this.env.tws, gust: Math.round(this.env.gust * 100)
+            view: picked('camera'), seat: picked('seat'), paused: this.paused(), ...Object.fromEntries(SLIDERS.map(id => [id, +$(id).value])),
+            learn: this.course.on ? this.course.report() : null
         });
     }
 }

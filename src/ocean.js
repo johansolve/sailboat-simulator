@@ -5,6 +5,7 @@ const G = 9.81, N = 36, TAU = 2 * Math.PI;
 const FOAM = 768, FOAM_M = 150;
 const [BOW, STERN] = boatData.hull.waterline, HALF_BEAM = boatData.hull.footprint[1];
 const glsl = x => x.toFixed(3);
+const EDDIES = 14, EDDY_LIFE = 26, FINS = [boatData.keel.x, boatData.rudder.x], SHELTER = (boatData.hoveTo || {}).shelter || 0;
 
 function rng(seed) {
     let s = seed;
@@ -134,7 +135,7 @@ export class Ocean {
         const v4 = () => Array.from({ length: N }, () => new THREE.Vector4());
         this.shared = {
             uW: { value: v4() }, uChop: { value: .8 }, uFade: { value: 0 }, uBoat: { value: new THREE.Vector4(0, 0, 1, 0) }, uRun: { value: new THREE.Vector3() },
-            uHalf: { value: null }, uHull: { value: new THREE.Vector4(0, 1, 0, 1) }, uBoatInv: { value: new THREE.Matrix4() }, uJ: { value: 0 }, uFoamC: { value: new THREE.Vector2() }, uFoamT: { value: null }
+            uHalf: { value: null }, uHull: { value: new THREE.Vector4(0, 1, 0, 1) }, uSlick: { value: 0 }, uEddy: { value: Array.from({ length: EDDIES }, () => new THREE.Vector4()) }, uEddyOn: { value: 0 }, uBoatInv: { value: new THREE.Matrix4() }, uJ: { value: 0 }, uFoamC: { value: new THREE.Vector2() }, uFoamT: { value: null }
         };
         const mk = () => new THREE.WebGLRenderTarget(FOAM, FOAM, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
         this.foam = [mk(), mk()];
@@ -247,7 +248,7 @@ export class Ocean {
             varying vec2 vUv;
             uniform sampler2D uPrev;
             uniform vec2 uShift, uC;
-            uniform float uDt, uJ, uSeed;
+            uniform float uDt, uJ, uSeed, uSlick;
             ${WAVES}${HULL}
             float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
             void main() {
@@ -256,6 +257,7 @@ export class Ocean {
                 vec4 o = all(lessThan(abs(pu - .5), vec2(.5))) ? texture2D(uPrev, pu) : vec4(0.);
                 o.r *= exp(-uDt / mix(5.5, 1.9, smoothstep(.1, 1., o.r)));
                 o.g *= exp(-uDt / 11.);
+                o.b *= exp(-uDt / 50.);
                 float a = 1., b = 0., d = 1.;
                 for (int i = 0; i < ${N}; i++) {
                     vec4 q = uW[i];
@@ -272,6 +274,9 @@ export class Ocean {
                 float sp = smoothstep(1., 4., U);
                 o.r = max(o.r, tr * sp * (.42 + .55 * n));
                 o.g = max(o.g, tr * smoothstep(.5, 2.5, U));
+                // smooth water round a boat hove to, left behind to windward as she drifts
+                o.b = max(o.b, abs(uSlick) * smoothstep(16., 6., abs(x)) * smoothstep(22., 8., max(y * sign(uSlick), -2.5 * y * sign(uSlick))));
+                o.r *= 1. - .9 * o.b;
                 // bow wave and hull side
                 float hb = halfBeam(x, .10), out1 = abs(y) - hb;
                 float bw = smoothstep(.55, .05, out1) * smoothstep(-.4, .05, out1) * step(.02, hb) * smoothstep(${glsl(STERN - .5)}, ${glsl(BOW - 2.05)}, x) * smoothstep(1.9, 4.2, U);
@@ -374,7 +379,8 @@ export class Ocean {
                 uWind: { value: new THREE.Vector4() }, uGustOff: { value: new THREE.Vector3() }, uTime: { value: 0 }, uMirror: { value: null }, uMirrorM: { value: new THREE.Matrix4() }, uMirrorY: { value: 0 }
             },
             vertexShader: /* glsl */`
-            uniform vec2 uCam;
+            uniform vec2 uCam, uFoamC;
+            uniform sampler2D uFoamT;
             varying vec3 vW;
             varying vec2 vO;
             ${WAVES}
@@ -382,11 +388,13 @@ export class Ocean {
                 vec2 w = uCam + position.xz;
                 float cell = position.y * .0175 + .02;
                 vec3 p = vec3(w.x, 0., w.y);
+                vec2 fu = (w - uFoamC) / ${FOAM_M.toFixed(1)} + .5;
+                float shelter = 1. - ${glsl(SHELTER)} * texture2D(uFoamT, fu).b * smoothstep(.5, .42, max(abs(fu.x - .5), abs(fu.y - .5)));
                 for (int i = 0; i < ${N}; i++) {
                     vec4 q = uW[i];
                     float k = length(q.xy), f = 1. - smoothstep(.12, .30, cell * k / 6.283);
                     if (f <= 0.) { continue; }
-                    float t = dot(q.xy, w) + q.z, a = q.w * f;
+                    float t = dot(q.xy, w) + q.z, a = q.w * f * shelter;
                     p.y += a * sin(t);
                     p.xz += q.xy * (a * uChop * cos(t) / k);
                 }
@@ -405,6 +413,8 @@ export class Ocean {
             uniform vec3 uGustOff;
             uniform mat4 uBoatInv, uMirrorM;
             uniform float uTime, uJ, uMirrorY;
+            uniform vec4 uEddy[${EDDIES}];   // north, east, strength with the sign of the spin, radius
+            uniform int uEddyOn;
             uniform vec3 uSun, uSunCol, uZenith, uHorizon;
             ${WAVES}${HULL}
             void main() {
@@ -429,20 +439,34 @@ export class Ocean {
                 }
                 float J = a * d - b * b, det = max(J, .25);
                 vec2 sl = vec2(d * g.x - b * g.y, a * g.y - b * g.x) / det;
-                vec3 kw = kelvin(vO);
-                sl += kw.yz;
-                // cat's paws: ripples follow the local wind
-                float gu = texture2D(uGust, (vW.xz - uGustOff.xy) / uGustOff.z).r;
-                float U = uWind.z * (1. + uWind.w * .42 * gu), rip = clamp((U - 1.2) / 9., 0., 1.);
                 vec2 foamUv = (vO - uFoamC) / ${FOAM_M.toFixed(1)} + .5;
                 vec4 fm = texture2D(uFoamT, foamUv);
                 float edge = smoothstep(.5, .42, max(abs(foamUv.x - .5), abs(foamUv.y - .5)));
+                float slick = fm.b * edge;
+                sl *= 1. - ${glsl(SHELTER)} * slick;
+                vec3 kw = kelvin(vO);
+                sl += kw.yz;
+                // whirls off the keel and the rudder: a dimple with spiral folds, no foam
+                for (int i = 0; i < uEddyOn; i++) {
+                    vec4 v = uEddy[i];
+                    vec2 o = vO - v.xy;
+                    if (dot(o, o) > 8. * v.w * v.w) { continue; }
+                    // no two alike, and none of them round
+                    o += v.w * (.20 * sin(o.yx * 2.1 / v.w + v.xy * 5.) + .07 * sin(o.yx * 5.3 / v.w + v.yx * 9.));
+                    float r = length(o) / v.w;
+                    vec2 er = o / max(r * v.w, .02), et = vec2(-er.y, er.x) * sign(v.z);
+                    float ph = (1. + step(.5, fract(v.x * 7.))) * atan(o.y, o.x) * sign(v.z) + 5. * log(r + .2) - uTime * 1.1, s = abs(v.z) * exp(-r * r * .75);
+                    sl += er * s * (1.5 * r * exp(-r * r * 2.) + .5 * cos(ph) * smoothstep(0., .5, r)) + et * s * .22 * cos(ph);
+                }
+                // cat's paws: ripples follow the local wind
+                float gu = texture2D(uGust, (vW.xz - uGustOff.xy) / uGustOff.z).r;
+                float U = uWind.z * (1. + uWind.w * .42 * gu), rip = clamp((U - 1.2) / 9., 0., 1.);
                 mat2 R = mat2(uWind.x, -uWind.y, uWind.y, uWind.x);
                 vec2 p = R * vO;
                 vec2 r1 = texture2D(uTex, p / 7.3 - vec2(uTime * .11, 0.)).rg - .502;
                 vec2 r2 = texture2D(uTex, (p.yx * vec2(1., -1.)).yx / 2.6 + vec2(-uTime * .21, .37)).rg - .502;
                 vec2 r3 = texture2D(uTex, p / .93 + vec2(-uTime * .42, .11)).rg - .502;
-                float calm = 1. - .75 * fm.g * edge;
+                float calm = (1. - .75 * fm.g * edge) * (1. - .88 * slick);
                 vec2 rs = (r1 * .34 + r2 * .30 + r3 * .22 * smoothstep(40., 8., dist)) * (.25 + 1.25 * rip) * calm;
                 sl += rs * R;
                 float s2 = (.0015 + .0032 * U) * calm + lost * .8;
@@ -504,12 +528,32 @@ export class Ocean {
         this.curve = (this.curve || 0) + ((U > .8 ? boat.r / U : 0) - (this.curve || 0)) * Math.min(dt * .8, 1);
         s.uRun.value.set(U, this.curve, .0105 * U * U * Math.min(U / 2, 1));
         s.uBoatInv.value.copy(matrix).invert();
+        s.uSlick.value = -boat.slick * (Math.sign(boat.v) || 1);    // signed towards the windward side
+        this.eddies(dt, boat);
         u.uCam.value.set(cam.position.x, cam.position.z);
         const w = this.wind;
         u.uWind.value.set(-Math.cos(w.dir), -Math.sin(w.dir), w.speed, w.gust);
         u.uGustOff.value.set(w.off.n % w.tile, w.off.e % w.tile, w.tile);
         u.uTime.value = this.time;
         this.updateFoam(dt, boat.n, boat.e);
+    }
+
+    // the fins shed whirls by turns as she slides sideways; they stay in the water, widen and die out
+    eddies(dt, boat) {
+        const list = this.whirls = (this.whirls || []).filter(w => (w.age += dt) < EDDY_LIFE && Math.hypot(w.n - boat.n, w.e - boat.e) < 60);
+        this.shed = (this.shed || 0) + Math.abs(boat.v) * boat.slick * dt;
+        if (boat.slick > .35 && this.shed > .9) {
+            this.shed = Math.random() * .5;
+            this.turnOf = ((this.turnOf || 0) + 1) % 4;
+            const x = FINS[this.turnOf % 2] + (Math.random() - .5) * 2.4, y = -Math.sign(boat.v) * (HALF_BEAM + .3 + Math.random() * .8), c = Math.cos(boat.heading), s = Math.sin(boat.heading);
+            if (list.length === EDDIES) { list.shift(); }
+            list.push({ n: boat.n + c * x - s * y, e: boat.e + s * x + c * y, spin: this.turnOf < 2 ? 1 : -1, size: (this.turnOf % 2 ? .65 : .95) * (.7 + .7 * Math.random()), age: 0 });
+        }
+        this.shared.uEddyOn.value = list.length;
+        list.forEach((w, i) => {
+            const k = w.age / EDDY_LIFE;
+            this.shared.uEddy.value[i].set(w.n, w.e, w.spin * .27 * Math.min(w.age / 1.5, 1) * (1 - k) * (1 - k), w.size * (.7 + 1.5 * Math.sqrt(k)));
+        });
     }
 
     renderMirror(scene, cam, y) {

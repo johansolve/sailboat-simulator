@@ -12,7 +12,7 @@ export default {
         waterline: [4.55, -4.3],                // bow and stern ends
         footprint: [3.3, 1.15],                 // half length and half beam where the waves lift her
         lwl: 9,                                 // effective, with the wave she makes
-        mass: 5500,                             // sailing trim with crew: 4928 on a measurement certificate + crew and gear
+        mass: 5900,                             // sailing trim: 4928 on a measurement certificate + crew, tanks and gear
         rollInertia: 17500,
         yawInertia: 57000,
         wetted: 24.5,
@@ -26,6 +26,9 @@ export default {
     keel: { area: 2.15, x: .05, slope: 3.7, aspect: 4.2, depth: .85 },
     rudder: { area: .8, x: -4.15, slope: 3.5, aspect: 1.9 },
     crew: { mass: 170, arm: 1.25 },
+    // hove to, tuned to how the owner of an Elan 333 with this jib describes her: 1-2 knots, 110 degrees off the bow, very quiet.
+    // Not measured, and boats differ a lot here. drag: of the stalled fins, aft: how far astern of square she drifts, roll: extra damping, shelter: share of the waves the slick takes
+    hoveTo: { drag: 4, aft: .35, roll: 30000, shelter: .88 },
     windage: { front: 3.6, side: 6, x: .3, z: 2.95 },   // drag areas of hull and rig, and their centre
     sailCentre: 6.5,                            // height where the wind is felt
 

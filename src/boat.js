@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import boatData from '#boat/boat.js';
-import { HEADSAILS, mainWidth } from './physics.js';
+import { HEADSAILS, mainWidth, bellySide } from './physics.js';
 
 const V3 = THREE.Vector3;
 // boat frame: x forward, y up, z starboard
@@ -445,7 +445,7 @@ export class BoatView {
 
         // headsail
         const type = b.headType, set = b.headSet, sgn = -Math.sign(b.headAngle) || 1;
-        this.side += (sgn - this.side) * Math.min(dt * 3.5, 1);
+        this.side += ((-bellySide(type, b.headAngle, (b.filt || b.out).awa) || 1) - this.side) * Math.min(dt * 3.5, 1);
         this.furled.visible = type !== 'jib' || set < .97;
         for (const k in this.heads) { this.heads[k].group.visible = k === type && set > .02; }
         if (type !== 'none' && set > .02) { this.headsail(b, type, set, sgn, flap); }

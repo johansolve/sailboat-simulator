@@ -28,12 +28,39 @@
             <button type="button" id="recenter">Centrera vyn</button>
             <button type="button" id="pause" aria-pressed="false">Paus</button>
             <button type="button" id="reset">Börja om</button>
+            <button type="button" id="course" aria-pressed="false">Seglarkurs</button>
             <button type="button" id="phone" hidden>Styr med mobilen</button>
         </div>
         <button type="button" id="fold" title="Dölj reglage" aria-label="Dölj reglage"><span>›</span></button>
-        <button type="button" id="mini" title="Visa reglage"><span>‹</span><small>Fart <i>knop</i></small><output id="bspMini"></output></button>
+        <button type="button" id="mini" title="Visa reglage"><span>‹</span><small><span id="miniName">Fart</span> <i>knop</i></small><output id="bspMini"></output></button>
         <p id="message" role="status"></p>
+        <svg id="track" viewBox="-64 -76 128 140" role="img" aria-label="Båtens spår med vinden uppifrån"><path class="wind" d="M0-60L6-74H-6z"/><path id="trackLine"/><path id="trackBoat" d="M0-7L4 5H-4z"/></svg>
+        <div id="overview" class="lessons"></div>
+        <div id="coach">
+            <small id="coachName"></small>
+            <p id="coachSay" aria-live="polite"></p>
+            <p id="coachTip"></p>
+            <div class="bar"><b id="coachBar"></b></div>
+        </div>
+        <section id="welcome" aria-labelledby="welcomeTitle">
+            <h2 id="welcomeTitle">Välkommen till seglarkursen</h2>
+            <p>Här lär du dig grunderna i fyra korta övningar: styra efter vinden, skota seglen, lova och falla av, och slå. Vill du kan du sedan också lära dig att ligga bi. Varje övning går i små steg, och du går vidare när steget sitter.</p>
+            <p>Titta på vindrosen. Båten ligger i mitten med fören uppåt, och den blå pilen visar varifrån vinden kommer. Det röda är vindögat. Hamnar pilen där kan du inte segla: seglen fladdrar och farten dör.</p>
+            <p class="byPhone">Vindrosen och ratten har du i mobilen. Vrid åt höger så svänger båten åt höger. Släpper du ratten går den sakta tillbaka mot mitten när båten har fart. Seglen skotas automatiskt i början, sedan tar du över dem också.</p>
+            <p class="byHand">Ratten sitter runt vindrosen. Dra den runt, eller använd pilarna ← → på tangentbordet. Vrid åt höger så svänger båten åt höger. Släpper du ratten går den sakta tillbaka mot mitten när båten har fart. Mellanslag rätar upp den direkt. Är du van vid rorkult kan du dra i den på båtsymbolen i stället, den går åt motsatt håll mot ratten. Seglen skotas automatiskt i början, sedan tar du över dem också.</p>
+            <p>Kör du fast visar <b>Visa mig</b> hur steget ska göras. Nu styr autopiloten, så ta den tid du behöver.</p>
+            <button type="button" id="cStart" class="go byHand">Börja</button>
+        </section>
+        <p id="keys">← → ratten · ↑ ↓ skotet · Z X fockskot babord och styrbord, skift släpper · mellanslag rak ratt · C kamera</p>
         <p id="help">← → rodret · mellanslag midskepps · + − autopilot 10° · T slå · G gippa · C kamera · I instrument · dra och scrolla för vyn</p>
+        <dialog id="restartBox" aria-labelledby="restartTitle" aria-describedby="restartText">
+            <h2 id="restartTitle">Börja om kursen?</h2>
+            <p id="restartText">Dina avklarade övningar nollställs. Det går inte att ångra.</p>
+            <div class="line">
+                <button type="button" id="restartNo" autofocus>Avbryt</button>
+                <button type="button" id="restartYes">Börja om</button>
+            </div>
+        </dialog>
         <dialog id="phoneBox" aria-labelledby="phoneTitle">
             <h2 id="phoneTitle">Styr med mobilen</h2>
             <div id="qr"></div>
@@ -45,6 +72,40 @@
         </dialog>
     </main>
     <aside id="panel" aria-label="Instrument och reglage">
+        <div id="school">
+            <section>
+                <div id="cWheel">
+                    <svg id="cDial" viewBox="-160 -160 320 320" role="img" aria-label="Vindbild med ratten runt och rorkulten på båten, dra i någon av dem för att styra"></svg>
+                    <button type="button" id="cLock" aria-pressed="false" hidden>Lås rodret</button>
+                </div>
+                <p id="cPoint"></p>
+                <p id="cTack"></p>
+            </section>
+            <section class="tiles">
+                <div class="big"><small><span id="cSpeedName">Fart</span> <i>knop</i></small><output id="cSpeed"></output></div>
+                <div class="big" id="cAngleBox"><small>Vinkel mot vinden</small><output id="cAngle"></output></div>
+            </section>
+            <section>
+                <label class="slider" id="bothRow"><span>Skot <small>för båda seglen</small></span><input type="range" id="cSheet" min="0" max="100" step="1"><small class="ends"><span>släppt</span><span>hemskotat</span></small></label>
+                <div id="splitRow">
+                    <label class="slider">Storskot<input type="range" id="cMain" min="0" max="100" step="1"><small class="ends"><span>släppt</span><span>hemskotat</span></small></label>
+                    <div class="pair">
+                        <label class="slider">Fockskot babord<input type="range" id="cPort" class="port" min="0" max="100" step="1"><small class="ends"><span>släppt</span><span>hemskotat</span></small></label>
+                        <label class="slider">Fockskot styrbord<input type="range" id="cStbd" class="stbd" min="0" max="100" step="1"><small class="ends"><span>släppt</span><span>hemskotat</span></small></label>
+                    </div>
+                </div>
+            </section>
+            <section class="line">
+                <button type="button" id="cShow">Visa mig</button>
+                <button type="button" id="cAgain">Börja om steget</button>
+                <button type="button" id="cNext"></button>
+            </section>
+            <section>
+                <div class="lessons"></div>
+                <div class="line"><button type="button" id="cRestart">Börja om kursen</button></div>
+                <p class="note">Simulatorn är inställd efter en viss båt. Varje båttyp beter sig på sitt sätt, så öva också på riktigt.</p>
+            </section>
+        </div>
         <div class="col">
             <section class="steer">
                 <canvas id="sailsteer" width="720" height="720" role="img" aria-label="Vindinstrument"></canvas>
@@ -128,12 +189,6 @@
                     <label class="slider">Byighet <output id="gustOut"></output><input type="range" id="gust" class="wind" min="0" max="100" step="5" value="45"></label>
                     <label class="slider">Våghöjd <output id="seaOut"></output><input type="range" id="sea" class="sea" min="0" max="3" step="0.1" value="0.6"></label>
                 </div>
-                <fieldset class="seg wide" id="light">
-                    <legend>Ljus</legend>
-                    <label><input type="radio" name="light" value="dag" checked><span>Dag</span></label>
-                    <label><input type="radio" name="light" value="kvall"><span>Kväll</span></label>
-                    <label><input type="radio" name="light" value="mulet"><span>Mulet</span></label>
-                </fieldset>
             </section>
         </div>
     </aside>

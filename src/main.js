@@ -4,11 +4,14 @@ import boatData from '#boat/boat.js';
 import { Boat, DEG } from './physics.js';
 import { Sky, coast } from './sky.js';
 import { Ocean, Wind } from './ocean.js';
+import { Arrows } from './arrows.js';
 import { BoatView } from './boat.js';
 import { Panel } from './ui.js';
 import { Route } from './route.js';
 import { Tour } from './tour.js';
 import { Phone } from './phone.js';
+import { Course } from './course.js';
+import { Track } from './track.js';
 import { tr } from './i18n.js';
 
 const STEP = 1 / 60, VIEW = boatData.view;
@@ -20,13 +23,13 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 let ratio = Math.min(window.devicePixelRatio, 1.5);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, .12, 16000);
 const env = { tws: 7, twd: 225 * DEG, gust: .45, hs: .6 };
-const sky = new Sky(renderer), wind = new Wind(), ocean = new Ocean(renderer, sky, wind), boat = new Boat(), view = new BoatView();
+const sky = new Sky(renderer), wind = new Wind(), ocean = new Ocean(renderer, sky, wind), boat = new Boat(), view = new BoatView(), arrows = new Arrows(ocean, wind);
 const land = coast(sky);
 wind.dir = env.twd;
 wind.speed = env.tws;
-scene.add(sky.dome, sky.light, sky.light.target, ocean.mesh, land, view.root);
+scene.add(sky.dome, sky.light, sky.light.target, ocean.mesh, land, view.root, arrows.mesh);
 sky.light.layers.enable(1);
-sky.set('dag', scene);
+sky.set(scene);
 
 const world = { wind: (n, e) => wind.at(n, e), height: (n, e) => ocean.height(n, e), hs: env.hs };
 const cam = { mode: 'tour', view: 'drone', seat: 'auto', side: null, az: 0, el: 0, dist: 1, zoom: 1, yaw: 0, tilt: 0, pos: null, head: 0, look: null, heel: 0, pitch: 0 };
@@ -49,6 +52,11 @@ function recenter() {
 }
 
 function setCamera(mode) {
+    // the tour sails by itself
+    if (mode === 'tour' && course.on) {
+        course.leave();
+        return;
+    }
     cam.mode = mode;
     cam.view = mode === 'helm' ? 'helm' : 'drone';
     document.getElementById('seat').hidden = mode !== 'helm';
@@ -65,9 +73,10 @@ function setCamera(mode) {
 
 function reset() {
     boat.reset(env.twd - 45 * DEG);
-    Object.assign(boat.control, { pilot: 'awa', target: 30 * DEG, wheel: 0, mainSheet: .85, headSheet: 1, traveller: -.15 });
+    Object.assign(boat.control, { pilot: 'awa', target: 30 * DEG, wheel: 0, mainSheet: .85, headSheet: 1, jibSide: 0, traveller: -.15 });
     panel.check('pilot', 'awa');
     state.log = 0;
+    track.clear();
     cam.pos = null;
     recenter();
     if (cam.mode === 'tour') { setCamera('tour'); }
@@ -92,6 +101,7 @@ const panel = new Panel(boat, env, {
     seat: v => { cam.seat = v; },
     // the user takes the helm or trims: the tour ends in the view it happens to be in
     takeOver: () => {
+        course.take();
         if (cam.mode !== 'tour') { return; }
         route.on = false;
         cam.mode = cam.view;
@@ -99,15 +109,42 @@ const panel = new Panel(boat, env, {
         panel.check('camera', cam.mode);
         panel.say(tr('Rutten avbruten, du seglar'));
     },
-    light: k => sky.set(k, scene),
     sea: () => {
         clearTimeout(seaTimer);
         seaTimer = setTimeout(() => ocean.setSea(env.hs, env.twd), 250);
     }
 });
 
+const track = new Track(boat, env);
+const course = new Course(boat, env, {
+    fresh: () => track.clear(),
+    enter: () => {
+        route.on = false;
+        if (state.paused) { pause(); }
+        setCamera('helm');
+    },
+    leave: () => {
+        document.getElementById('autotrim').checked = boat.control.autoTrim = true;
+        setCamera('drone');
+        panel.setReef(0);
+        panel.setHead('jib');
+        reset();
+    },
+    place: () => {
+        boat.step(STEP, world);
+        cam.pos = null;
+        if (cam.view === 'helm') { recenter(); }
+    },
+    sea: (tws, hs, gust) => {
+        panel.weather(tws, hs, gust);
+        wind.speed = tws;
+    },
+    say: t => panel.say(t)
+});
+
 const phone = new Phone(boat, env, panel, {
-    fold,
+    fold, course, pause, reset,
+    paused: () => state.paused,
     look: (dx, dy, f) => {
         tour.hold();
         // away from the image itself the eyes on board follow the finger
@@ -130,19 +167,52 @@ const route = new Route(boat, {
     reef: i => panel.setReef(i)
 });
 
+// ---------------------------------------------------------------- links: #drone, #helm, #course, #course-3, the tour without
+let linked = location.hash;
+function follow() {
+    linked = location.hash;
+    const [, mode, lesson] = linked.match(/^#(drone|helm|course)(?:-(\d+))?$/) || [0, 'tour'];
+    if (mode === 'course') {
+        course.open(lesson - 1);
+        return;
+    }
+    if (course.on) { course.leave(); }
+    setCamera(mode);
+}
+function link() {
+    const hash = course.on ? '#course' + (course.intro ? '' : '-' + (course.lesson + 1)) : cam.mode === 'tour' ? '' : '#' + cam.mode;
+    if (hash === linked) { return; }
+    linked = hash;
+    history.replaceState(null, '', location.pathname + location.search + hash);
+}
+
 // ---------------------------------------------------------------- input
 const keys = new Set();
+const takeWheel = () => { if (course.on) { course.nudge('wheel', 0); } else { panel.setPilot('manual'); } };
 addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.type === 'range' && e.key.startsWith('Arrow')) { return; }
     const k = e.key.toLowerCase();
+    if (course.on) {
+        // steering and sheeting by hand is what is taught
+        if (['t', 'g', '+', '-'].includes(k)) { return; }
+        if (['arrowup', 'arrowdown', 'z', 'x', 'shift'].includes(k)) {
+            keys.add(k);
+            e.preventDefault();
+            return;
+        }
+        if (!e.repeat && k === 'c') {
+            setCamera(cam.mode === 'helm' ? 'drone' : 'helm');
+            return;
+        }
+    }
     if (['arrowleft', 'arrowright', 'a', 'd'].includes(k)) {
         if (e.target.type === 'radio') { e.target.blur(); }
         keys.add(k);
-        panel.setPilot('manual');
+        takeWheel();
         e.preventDefault();
     } else if (k === ' ' && e.target.tagName !== 'BUTTON' && e.target.type !== 'checkbox') {
-        panel.setPilot('manual');
-        boat.control.wheel = 0;
+        takeWheel();
+        boat.control.wheel = course.dial.w = 0;
         e.preventDefault();
     } else if (!e.repeat && k === 't') {
         panel.turn('tack');
@@ -213,6 +283,15 @@ canvas.addEventListener('wheel', e => {
 function steer(dt) {
     const s = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0);
     if (s && boat.control.pilot === 'manual') { boat.control.wheel = THREE.MathUtils.clamp(boat.control.wheel + s * dt * .75, -1, 1); }
+    if (!course.on) { return; }
+    if (s || course.demo || boat.control.pilot !== 'manual' || course.locked || phone.steering()) { course.dial.w = 0; } else if (!course.dial.held()) { course.dial.roll(boat, dt); }
+    const held = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), ease = held('arrowup', 'arrowdown'), d = (keys.has('shift') ? -1 : 1) * dt * .8;
+    if (ease) {
+        course.nudge('sheet', ease * dt * .4);
+        course.nudge('main', ease * dt * .4);
+    }
+    if (keys.has('z')) { course.haul(-1, d); }
+    if (keys.has('x')) { course.haul(1, d); }
 }
 
 // ---------------------------------------------------------------- cameras
@@ -288,6 +367,8 @@ function simulate(dt) {
         world.hs = env.hs * ocean.fade;
         steer(STEP);
         route.step(STEP, env.tws);
+        course.tick(STEP);
+        track.tick(STEP);
         boat.step(STEP, world);
         state.log += Math.max(boat.u, 0) * STEP;
         acc -= STEP;
@@ -301,6 +382,7 @@ function render(dt, real = dt) {
     sky.follow(view.root.position);
     land.position.set(boat.n, 0, boat.e);
     ocean.update(Math.max(dt, 1e-4), boat, view.root.matrixWorld, camera);
+    arrows.update(dt, course.on, boat, camera.position);
     ocean.renderMirror(scene, camera, view.root.position.y * .6);
     renderer.render(scene, camera);
     if (cam.mode === 'tour') {
@@ -325,6 +407,9 @@ function frame(ms) {
     }
     render(state.paused ? 0 : dt, dt);
     panel.update(dt, state);
+    course.update(dt);
+    track.draw(dt);
+    link();
     phone.update(dt);
     // trade resolution for frame rate on slower machines
     slow += dt;
@@ -347,10 +432,11 @@ view.load(boatFile.buffer.slice(boatFile.byteOffset, boatFile.byteOffset + boatF
     recenter();
     resize();
     for (let i = 0; i < 900; i++) { simulate(STEP); }
-    setCamera('tour');
+    follow();
+    addEventListener('hashchange', follow);
     document.getElementById('loading').remove();
     // handle for automated checks
-    window.sim = { boat, env, cam, ocean, wind, panel, state, view, renderer, sky, scene, camera, route, tour, phone, simulate, render, setCamera };
+    window.sim = { boat, env, cam, ocean, wind, panel, state, view, renderer, sky, scene, camera, route, tour, phone, course, simulate, render, setCamera };
     requestAnimationFrame(t => {
         last = t;
         requestAnimationFrame(frame);

@@ -8,6 +8,7 @@ A sailing simulator for the browser with a full 3D boat, instruments in the styl
 - Autopilot, tacks and gybes, automatic sail trim that can be turned off
 - Gusts, wind shifts, waves, heel, leeway, wake and spray
 - A tour where the boat sails a course by herself and picks the sails, filmed from outside and from the helm
+- A sailing course for beginners, with a coach on screen
 - English and Swedish, chosen from the browser language
 - A phone can be the wheel and the instruments, optional
 
@@ -38,11 +39,39 @@ Then open http://127.0.0.1:8123/. The build ends up in `dist/`. Upload the files
 
 Drag to look around, scroll or pinch to zoom. Click the wind speed to switch between m/s and knots. Add `?lang=en` or `?lang=sv` to the address to force a language.
 
-The simulator starts in the tour. Steering, changing sails or trimming hands the boat over to you.
+The address follows the mode, so each one can be linked to: `#drone`, `#helm`, `#course` for the introduction to the sailing course and `#course-1` to `#course-5` for an exercise. Without any of them the simulator starts in the tour.
+
+Steering, changing sails or trimming hands the boat over to you.
+
+## Sailing course
+
+The button Sailing course swaps the instruments for a simple wind dial, the wheel, a tiller on the boat and the sheets, and a coach who says what to do next. Each step is done when it has been held for a few seconds. Show me lets the simulator do it first.
+
+![Learning to tack, with the wind dial, the sheets and the coach](images/course.jpg)
+
+1. The no-go zone and points of sail
+2. Trimming the sails
+3. Heading up and bearing away
+4. Tack
+5. Heaving to, optional, with a lock for the rudder
+
+| Key | Action |
+|---|---|
+| ← → or A D | Wheel |
+| Space | Wheel amidships |
+| ↑ ↓ | Sheet in, ease out |
+| Z X | Take in the port or the starboard jib sheet, which lets go the other. With Shift, ease it |
+| C | Drone or helm |
+
+A connected phone follows along and gets the wheel and the sheets as ropes to pull. Its View key brings up the camera controls. The phone also shows what the coach says, and its Exercises key has the list of exercises.
+
+![The phone during the course, with one sheet for both sails, and with a mainsheet and two jib sheets](images/course-phone.jpg)
+
+**Every type of boat heaves to in her own way, and some do not at all.** The exercise shows the principle. The behaviour here is set by `hoveTo` in `boat.js`, tuned to how an owner describes their Elan 333 and not measured. Try it on your own boat on a calm day with plenty of room to leeward.
 
 ## Phone remote
 
-With a relay set up, the simulator gets a button that shows a QR code. Scan it, and the phone becomes the wheel, with autopilot, sails, wind, camera and instruments. Swipe to look around, or turn the phone itself. The panel on the big screen folds away, and comes back when the phone is disconnected. One phone at a time can steer. It keeps its place if it loses the line, but not for more than two minutes, and not if it is left untouched for ten. Disconnect in the simulator lets the next one in at once. Either way there is a new code to scan. If the phone disappears while steering by hand, the autopilot takes over.
+With a relay set up, the simulator gets a button that shows a QR code. Scan it, and the phone becomes the wheel, with autopilot, sails, wind, camera and instruments. Swipe to look around, or turn the phone itself. Everything on the way can be done from the phone: start the sailing course, pick an exercise, pause, or hand over to the next phone. For a TV, open the simulator with `?phone` in the address and it shows the code right away, unless it is keeping the place for a phone. The computer is kept awake as long as a phone is connected. The panel on the big screen folds away, and comes back when the phone is disconnected. One phone at a time can steer. It keeps its place if it loses the line, but not for more than two minutes, and not if it is left untouched for ten. Disconnect, in the simulator or on the phone, lets the next one in at once. Either way there is a new code to scan. It comes up by itself when the phone disconnects, or when a phone is gone and nobody has touched the computer since it connected. If the phone disappears while steering by hand, the autopilot takes over.
 
 ![The phone as wheel and instruments, and its camera tab](images/remote.jpg)
 
@@ -94,6 +123,7 @@ Start with `rig`, `boom` and the tack, luff and widths of each sail, and check i
 | `gz` | Stability curve from the builder or certificate |
 | `resistance` | Keep the curve to begin with, it is typical of a cruiser-racer of moderate weight |
 | `rollInertia`, `yawInertia` | Scale with mass × length² |
+| `hoveTo` | Try it on the water: speed, angle to the wind and drift when hove to. Leave it out if you do not know |
 
 Then compare with a polar for your boat and adjust. It should be for the sails you have given her, preferably from her own log. The one in `boats/elan333` is made from speeds logged on an Elan 333 with jib, code 0 and gennaker. Which sails were up is not logged, so it is probably low for the gennaker.
 
@@ -119,10 +149,14 @@ src/
   physics.js      forces, motion, autopilot and automatic trim, runs without a browser
   boat.js         loads the model, shapes sails and ropes
   ocean.js        wind, waves, wake and foam
+  track.js        her track with the wind from the top
+  arrows.js       wind arrows on the water, in the course
   sky.js          sky, light and coast
   route.js        the skipper on the tour: course, sail changes and reefing
   tour.js         camera work on the tour
   ui.js           instruments and controls
+  course.js       the sailing course: exercises, coach and demonstrations
+  dial.js         wind dial for the sailing course, on screen and phone
   phone.js        the simulator's side of the phone remote: QR code, commands and readings
   remote.js       the phone's side: wheel, keys and instruments
   link.js         connection between the two
@@ -145,7 +179,7 @@ Swedish is the source language of the texts, and `src/i18n.js` holds the English
 
 ## Disclaimer
 
-**This is a toy, not a tool for navigation or training.** The physics is simplified and tuned by hand, and stability, speeds and loads are not reliable for any real boat.
+**This is a toy, not a tool for navigation, and the sailing course does not replace practice on the water.** The physics is simplified and tuned by hand, and stability, speeds and loads are not reliable for any real boat.
 
 The Elan 333 model is unofficial. Its shape has been recreated from photographs, brochure drawings and published main dimensions, and parts of the data are estimates. This project is not affiliated with or endorsed by Elan or the designer. Product and company names belong to their respective owners.
 

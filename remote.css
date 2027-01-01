@@ -18,6 +18,10 @@ header output, #perf output { font-size: 27px; font-weight: 600; line-height: 1.
 #perf { grid-area: 2 / 1 / 4 / 2; margin-bottom: -5px; }
 #wheel { grid-area: 2 / 1; }
 #wheel { width: 100%; height: 100%; min-height: 0; touch-action: none; cursor: grab; }
+/* over the wheel, under the rudder of the boat in the middle */
+#hold { grid-area: 2 / 1; container-type: size; place-content: center; pointer-events: none; }
+#hold .key { translate: 0 23.5cqmin; width: max(25cqmin, 88px); height: max(13.5cqmin, 30px); font-size: 13px; pointer-events: auto; }
+body:not(.learn) #hold, #hold[hidden] { display: none; }
 #wheel text { font: 600 13px/1 "Avenir Next", "Segoe UI", system-ui, sans-serif; text-anchor: middle; fill: var(--dim); }
 #wheel #twaMark text, #wheel #awaMark text { fill: #0b1014; font-size: 14px; }
 #wheel #hdg { fill: var(--text); font-size: 24px; }
@@ -25,7 +29,7 @@ header output, #perf output { font-size: 27px; font-weight: 600; line-height: 1.
 #bar::after { content: ""; position: absolute; inset: 0 calc(50% - 1px); background: var(--text); }
 #bar b { position: absolute; inset: 0; transform-origin: 50%; clip-path: inset(0 0 0 50%); }
 #tabs, .keys { display: grid; gap: 8px; }
-#tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#tabs { grid-template-columns: repeat(6, auto); }
 .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -45,7 +49,7 @@ header output, #perf output { font-size: 27px; font-weight: 600; line-height: 1.
 .tap:has(:focus-visible) { outline: 2px solid var(--text); }
 .key input, .tap input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: .011; }
 #tabs { gap: 0; }
-#tabs .key { height: 44px; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--dim); }
+#tabs .key { height: 44px; font-size: clamp(14px, 4.1vw, 16px); background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--dim); }
 #tabs .on { color: var(--text); border-color: var(--accent); }
 main { height: 194px; }
 /* over the two autopilot keys */
@@ -68,9 +72,59 @@ input[type=range] { grid-column: 1 / -1; width: 100%; height: 26px; margin: 0; }
 #aim .on i { background: var(--accent); }
 #aim .on i::after { translate: 20px; }
 #pad { display: grid; place-items: center; height: 98px; padding: 0 16px; text-align: center; border: 1px dashed #34424d; border-radius: 9px; font-size: 13px; color: var(--dim); touch-action: none; cursor: grab; }
-#p2 { gap: 16px; }
+#p2 { gap: 1px; }
 #p1 .key { font-size: 15px; }
 #wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; background: rgb(11 16 20 / .88); text-align: center; font-size: 18px; }
 #wait[hidden], #retry[hidden] { display: none; }
 #wait p { margin: 0; max-width: 18em; }
 #retry { padding: 12px 22px; font: inherit; font-weight: 600; color: #14191d; background: var(--accent); border: 0; border-radius: 9px; }
+/* sailing school */
+#learn, #lPointBox, #eyes, #nogo, .learn :is(#perf, #tabs, #card, .band, #hdg, #goal, #awaMark, #twaMark text), .learn header div:not(:first-child, #lPointBox, #eyes, #eyes *) { display: none; }
+.learn #nogo { display: inline; }
+.learn #twaMark path { fill: var(--app); }
+.learn header { grid-template-columns: 72px minmax(0, 1fr) 72px; align-items: center; }
+.learn #eyes { display: grid; border: 0; }
+#eyes .key { height: 42px; border: 1px solid #34424d; }
+#eyes span { font-size: 15px; color: inherit; }
+.learn:not(.looking) main { display: none; }
+.learn #view .key:first-child { display: none; }
+.learn #view { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.learn #lPointBox { display: block; border: 0; }
+#lPoint { color: var(--true); }
+.learn header #lTack { display: block; min-height: 1.2em; }
+#lTack[data-side="port"] { color: var(--port); }
+#lTack[data-side="stbd"] { color: var(--stbd); }
+.learn:not(.looking) #learn { display: grid; gap: 8px; grid-row: 4 / 6; }
+#learn p { margin: 0; }
+#lTop { display: flex; justify-content: space-between; align-items: center; }
+#list .key { height: 34px; padding: 0 12px; font-size: 14px; }
+#lessons .key { height: 46px; font-size: 14px; }
+body:not(.listing) #lessons, .listing #learn > :not(#lTop, #lessons) { display: none; }
+#lName { font-size: 13px; color: var(--dim); }
+#lSay { min-height: 3.75em; font-weight: 600; }
+#lTip { min-height: 1.25em; color: var(--true); }
+#lProg { height: 4px; border-radius: 2px; background: var(--card); overflow: hidden; }
+#lProg b { display: block; height: 100%; background: var(--stbd); transform-origin: 0; }
+#ropes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+#r-sheet, #r-main { grid-column: 1 / -1; }
+#r-port { --mark: var(--port); }
+#r-stbd { --mark: var(--stbd); }
+:is(#r-port, #r-stbd) b { margin: auto; color: var(--mark); }
+.rope { position: relative; height: 52px; touch-action: none; cursor: grab; }
+.rope[hidden] { display: none; }
+.rope span { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); }
+.rope span b { color: var(--text); font-weight: 600; }
+.rope::before { content: ''; position: absolute; inset: 29px 0 auto; height: 12px; border-radius: 6px; background: repeating-linear-gradient(115deg, #e8e2d2 0 7px, #b9ae96 7px 9px, var(--mark, #3f78b5) 9px 12px, #b9ae96 12px 14px); }
+.rope i { position: absolute; top: 20px; left: calc(var(--at) * (100% - 46px)); width: 46px; height: 30px; border-radius: 9px; background: var(--accent); border: 2px solid var(--bg); }
+.rope:focus-visible { outline: 2px solid var(--text); }
+#school .key { height: 46px; font-size: 14px; }
+@media (max-height: 560px) {
+    body.learn { grid-template-rows: auto minmax(130px, 1fr) auto auto auto; gap: 5px; }
+    .learn:not(.looking) #learn { gap: 5px; }
+    .learn header small { display: none; }
+    #lSay { min-height: 0; font-size: 15px; }
+    #lTip:empty { display: none; }
+    .rope { height: 50px; }
+    #ropes { gap: 2px 14px; }
+    #school .key { height: 42px; }
+}

@@ -9,11 +9,13 @@
 </head>
 <body>
 <header>
-    <div><span>Fart</span><output id="bsp"></output><small>knop</small></div>
+    <div><span id="bspName">Fart</span><output id="bsp"></output><small>knop</small></div>
     <div class="app"><span>AWA</span><output id="awa"></output><small id="awaSide"></small></div>
     <div class="app tap"><span>AWS</span><output id="aws"></output><small id="awsUnit"></small><input type="checkbox" switch class="unit" aria-label="Byt vindenhet"></div>
     <div class="tru tap"><span>TWS</span><output id="tws"></output><small id="twsUnit"></small><input type="checkbox" switch class="unit" aria-label="Byt vindenhet"></div>
-    <div><span>Lutning</span><output id="heel"></output><small id="heelSide"></small></div>
+    <div id="lPointBox"><output id="lPoint"></output><small id="lTack"></small></div>
+    <div class="keys" id="eyes"></div>
+    <div><span>Krängning</span><output id="heel"></output><small id="heelSide"></small></div>
 </header>
 <div id="perf">
     <div><span>VMG</span><output id="vmg"></output><small>knop</small></div>
@@ -29,10 +31,11 @@
     </g>
     <g id="dial">
         <circle r="136" fill="#0b1014" stroke="#26313a" stroke-width="3"/>
+        <path id="nogo" fill="#ff5a52" opacity=".38"/>
         <g id="card"></g>
         <path d="M0-128l7-12h-14z" fill="#e8eef2"/>
-        <path d="M-52.400-90.700A104.700 104.700 0 0 0-90.700-52.400" fill="none" stroke="#ff5a52" stroke-width="5" opacity=".8"/>
-        <path d="M52.400-90.700A104.700 104.700 0 0 1 90.700-52.400" fill="none" stroke="#35d07f" stroke-width="5" opacity=".8"/>
+        <path class="band" d="M-52.400-90.700A104.700 104.700 0 0 0-90.700-52.400" fill="none" stroke="#ff5a52" stroke-width="5" opacity=".8"/>
+        <path class="band" d="M52.400-90.700A104.700 104.700 0 0 1 90.700-52.400" fill="none" stroke="#35d07f" stroke-width="5" opacity=".8"/>
         <g id="boat" transform="translate(0 -8)">
             <path d="M0-62C15-38 21-12 20 14C19 32 17 42 14 50H-14C-17 42-19 32-20 14C-21-12-15-38 0-62z" fill="#141b21" stroke="#93a3af" stroke-width="2.500"/>
             <path id="jib" fill="none" stroke="#e8eef2" stroke-width="3.500" stroke-linecap="round"/>
@@ -45,7 +48,17 @@
         <text id="hdg" y="86"></text>
     </g>
 </svg>
+<div class="keys" id="hold"></div>
 <div id="bar"><b></b></div>
+<div id="learn">
+    <div id="lTop"><p id="lName"></p><div class="keys" id="list"></div></div>
+    <div class="keys two" id="lessons"></div>
+    <p id="lSay" aria-live="polite"></p>
+    <p id="lTip"></p>
+    <div id="lProg"><b></b></div>
+    <div id="ropes"></div>
+    <div class="keys three" id="school"></div>
+</div>
 <nav id="tabs"></nav>
 <main>
     <section id="p0">
@@ -60,7 +73,9 @@
     </section>
     <section id="p2" hidden>
         <label>Vindstyrka <output></output><input type="range" id="wind" min="1" max="18" step=".5"></label>
+        <label>Vindriktning <output></output><input type="range" id="windDir" min="0" max="355" step="5"></label>
         <label>Byighet <output></output><input type="range" id="gust" min="0" max="100" step="5"></label>
+        <label>Våghöjd <output></output><input type="range" id="sea" min="0" max="3" step=".1"></label>
     </section>
     <section id="p3" hidden>
         <div class="keys three" id="view"></div>
@@ -75,6 +90,9 @@
         <label>Friktion <output></output><input type="range" id="friction" min="0" max="100" step="5"></label>
         <label>Vattentryck på rodret <output></output><input type="range" id="water" min="0" max="100" step="5"></label>
         <div class="keys four" id="feel"></div>
+    </section>
+    <section id="p5" hidden>
+        <div class="keys two" id="more"></div>
     </section>
 </main>
 <div id="wait"><p id="waitText" role="status">Ansluter …</p><button type="button" id="retry" hidden>Försök igen</button></div>

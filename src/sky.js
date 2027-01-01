@@ -1,10 +1,6 @@
 import * as THREE from 'three';
 
-export const LIGHTS = {
-    dag: { name: 'Dag', el: 36, az: 1.0, sun: [1, .95, .86], power: 4.2, zenith: [.075, .20, .52], horizon: [.50, .66, .82], cloud: .46, cloudCol: [1.05, 1.06, 1.08], exposure: .82 },
-    kvall: { name: 'Kväll', el: 9, az: .9, sun: [1, .60, .30], power: 3.4, zenith: [.075, .14, .32], horizon: [.88, .58, .38], cloud: .50, cloudCol: [1.0, .72, .55], exposure: .95 },
-    mulet: { name: 'Mulet', el: 48, az: 1.0, sun: [1, .98, .95], power: .9, zenith: [.36, .42, .48], horizon: [.62, .67, .71], cloud: .92, cloudCol: [.62, .66, .70], exposure: .92 }
-};
+const DAY = { el: 36, az: 1.0, sun: [1, .95, .86], power: 4.2, zenith: [.075, .20, .52], horizon: [.50, .66, .82], cloud: .46, cloudCol: [1.05, 1.06, 1.08], exposure: .82 };
 
 export const SKY_GLSL = /* glsl */`
 uniform vec3 uSun, uSunCol, uZenith, uHorizon, uCloudCol;
@@ -69,8 +65,8 @@ export class Sky {
         this.pmrem = new THREE.PMREMGenerator(renderer);
     }
 
-    set(key, scene) {
-        const p = LIGHTS[key], el = p.el * Math.PI / 180, u = this.uniforms;
+    set(scene) {
+        const p = DAY, el = p.el * Math.PI / 180, u = this.uniforms;
         u.uSun.value.set(Math.cos(el) * Math.cos(p.az), Math.sin(el), Math.cos(el) * Math.sin(p.az));
         u.uSunCol.value.setRGB(...p.sun).multiplyScalar(p.power / 3);
         u.uZenith.value.setRGB(...p.zenith);

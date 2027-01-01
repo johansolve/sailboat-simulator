@@ -99,6 +99,8 @@ output[data-side="stbd"] { color: var(--stbd); }
 input[type="range"] { --fill: var(--accent); --track: linear-gradient(to right, var(--rail) var(--from, 0%), var(--fill) var(--from, 0%) var(--to, 0%), var(--rail) var(--to, 0%)); appearance: none; height: 16px; padding: 0; background: none; cursor: pointer; border-radius: 8px; forced-color-adjust: none; }
 input.sides { --fill: var(--stbd); }
 input.sides.neg { --fill: var(--port); }
+.pair .port { --fill: var(--port); --rail: rgb(255 90 82 / .4); }
+.pair .stbd { --fill: var(--stbd); --rail: rgb(53 208 127 / .4); }
 input.wind { --fill: var(--true); }
 input.sea { --fill: var(--app); }
 input[type="range"]:disabled { opacity: .4; cursor: default; }
@@ -112,17 +114,88 @@ input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 16px; hei
 .hint.bad { color: var(--accent); }
 #fold { position: absolute; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); height: 72px; padding: 0 9px; border-right: 0; border-radius: 9px 0 0 9px; background: rgb(11 16 20 / .72); font-size: 1.5rem; line-height: 1; }
 #mini { position: absolute; height: 72px; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; padding: 6px 14px; text-align: left; background: rgb(11 16 20 / .72); color: var(--text); }
-#mini span { grid-row: span 2; font-size: 1.5rem; color: var(--dim); }
+#mini > span { grid-row: span 2; font-size: 1.5rem; color: var(--dim); }
 #mini output { font-size: 2.6rem; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 #phone[hidden] { display: none; }
-#phoneBox { width: min(340px, calc(100vw - 24px)); padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); text-align: center; }
-#phoneBox::backdrop { background: rgb(5 8 10 / .6); }
-#phoneBox h2 { display: block; font-size: 1.1rem; }
-#phoneBox p { margin: 12px 0; font-size: .92rem; line-height: 1.35; }
-#phoneBox .line { justify-content: center; gap: 10px; margin: 0; }
-#phoneBox .line button { width: auto; padding: 7px 16px; font-size: .88rem; background: var(--bg); }
-#phoneBox [hidden] { display: none; }
+:is(#phoneBox, #restartBox) { width: min(340px, calc(100vw - 24px)); padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); text-align: center; }
+:is(#phoneBox, #restartBox)::backdrop { background: rgb(5 8 10 / .6); }
+:is(#phoneBox, #restartBox) h2 { display: block; font-size: 1.1rem; }
+:is(#phoneBox, #restartBox) p { margin: 12px 0; font-size: .92rem; line-height: 1.35; }
+:is(#phoneBox, #restartBox) .line { justify-content: center; gap: 10px; margin: 0; }
+:is(#phoneBox, #restartBox) .line button { width: auto; padding: 7px 16px; font-size: .88rem; background: var(--bg); }
+:is(#phoneBox, #restartBox) [hidden] { display: none; }
 #qr svg { display: block; width: 100%; background: #fff; border-radius: 8px; }
+/* sailing school */
+#school, #overview, #coach, #welcome, #keys, .learn #panel > .col, .learn #help, .learn :is(#pause, #reset), .learn #camera label:first-of-type { display: none; }
+.learn #school, .learn #coach, .learn #keys { display: block; }
+.learn #panel { display: block; }
+#course[aria-pressed="true"] { background: var(--accent); }
+#cWheel { position: relative; width: min(100%, 320px); margin: 0 auto; }
+/* under the rudder */
+#cLock { position: absolute; left: 50%; top: 77.5%; translate: -50% -50%; width: auto; padding: 5px 9px; font-size: .78rem; line-height: 1.2; white-space: nowrap; }
+#cDial { display: block; width: 100%; touch-action: none; cursor: grab; }
+#cDial:active { cursor: grabbing; }
+#cDial .rim { fill: none; stroke: #9a7350; stroke-width: 20; }
+#cDial .king { fill: none; stroke: var(--accent); stroke-width: 20; }
+#cDial.locked { cursor: default; }
+#cDial.locked .wheel { opacity: .4; }
+#cDial .sea { fill: var(--card); stroke: var(--line); stroke-width: 2; }
+#cDial .edge { fill: none; stroke-width: 3.5; }
+#cDial .edge.port { stroke: var(--port); }
+#cDial .edge.stbd { stroke: var(--stbd); }
+#cDial .nogo { fill: var(--port); opacity: .38; }
+#cDial .names path { fill: none; }
+#cDial .names text { fill: var(--dim); font-size: 11px; text-anchor: middle; pointer-events: none; user-select: none; }
+#cDial .hull { fill: #25313b; stroke: var(--text); stroke-width: 2.5; }
+#cDial .sail { fill: none; stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+#cDial .blade { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
+#cDial .tiller { stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
+#cDial .grab { stroke: transparent; stroke-width: 34; stroke-linecap: round; }
+#cDial.locked .helm { opacity: .5; }
+#cDial .wind path, .learn #track .wind { fill: var(--app); }
+#track .wind { fill: var(--true); }
+#cPoint { margin: 4px 0 0; text-align: center; font-size: 1.25rem; font-weight: 600; }
+#cTack { min-height: 1.3em; margin: 0; text-align: center; font-weight: 600; }
+#cTack[data-side="port"] { color: var(--port); }
+#cTack[data-side="stbd"] { color: var(--stbd); }
+#school .slider { margin-bottom: 10px; }
+#school [hidden] { display: none; }
+.ends { grid-column: 1 / -1; display: flex; justify-content: space-between; margin-top: 1px; }
+#school .line { gap: 6px; margin: 0; }
+#school .lessons + .line { margin-top: 12px; }
+#school .line button { flex: 1 1 auto; width: auto; padding: 8px 6px; }
+#school button:disabled { opacity: .4; cursor: default; }
+#school .go, #cStart { background: var(--accent); color: #14100a; font-weight: 600; }
+.lessons { display: grid; gap: 5px; }
+.lessons button { display: flex; gap: 10px; text-align: left; }
+.lessons b { width: 1em; text-align: center; color: var(--stbd); }
+.lessons [aria-pressed="true"] :is(b, small) { color: inherit; }
+.note { margin: 10px 0 4px; font-size: .78rem; line-height: 1.35; color: var(--dim); }
+#coach { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; width: min(560px, calc(100% - 100px)); padding: 12px 16px; border-radius: 10px; background: rgb(11 16 20 / .8); pointer-events: none; }
+#coach p { margin: 3px 0 0; line-height: 1.35; }
+#coachSay { font-size: 1.08rem; font-weight: 600; text-wrap: pretty; }
+#coachTip { min-height: 1.35em; color: var(--true); }
+.bar { height: 4px; margin-top: 8px; border-radius: 2px; background: var(--line); overflow: hidden; }
+#coachBar { display: block; height: 100%; background: var(--stbd); transform-origin: 0; }
+#keys { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; width: max-content; max-width: calc(100% - 100px); margin: 0; font-size: .8rem; text-align: center; text-shadow: 0 1px 4px rgb(0 0 0 / .7); opacity: .85; pointer-events: none; }
+.folded #keys { visibility: hidden; }
+#welcome { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; box-sizing: border-box; width: min(620px, calc(100% - 32px)); max-height: calc(100% - 90px); overflow: auto; padding: 22px 26px; border-radius: 12px; background: rgb(11 16 20 / .9); }
+#welcome h2 { margin: 0 0 10px; font-size: 1.5rem; letter-spacing: 0; text-transform: none; color: var(--text); }
+#welcome p { margin: 0 0 12px; font-size: 1.05rem; line-height: 1.5; text-wrap: pretty; }
+#cStart { width: auto; padding: 10px 28px; font-size: 1.05rem; }
+.learn.welcome #welcome { display: block; }
+body:not(.phoned) .byPhone, .phoned .byHand { display: none; }
+.learn.welcome :is(#coach, #keys) { display: none; }
+/* steering by phone: coach and lessons on the big picture, readable from a distance */
+.learn.folded #overview { display: grid; position: absolute; top: 14px; left: 14px; min-width: 230px; }
+#overview button:not([aria-pressed="true"]) { background: rgb(11 16 20 / .72); }
+.folded #track { left: auto; right: 14px; top: 14px; }
+.folded #coach { bottom: 14px; width: min(700px, calc(100% - 380px)); }
+.folded #coachSay { font-size: 1.35rem; }
+.folded #coachTip { font-size: 1.15rem; }
+#track { position: absolute; top: 64px; left: 14px; width: 150px; border-radius: 10px; background: rgb(11 16 20 / .72); pointer-events: none; }
+#trackLine { fill: none; stroke: var(--text); stroke-width: 1.5; }
+#trackBoat { fill: var(--accent); }
 /* folding: the panel keeps its size and slides out while its track closes */
 body, #panel, #topbar, #help, #fold, #mini { transition: .45s ease-in-out; transition-property: grid-template-columns, grid-template-rows, opacity, visibility; }
 body:not(.folded) #mini, .folded :is(#topbar, #help, #fold) { opacity: 0; visibility: hidden; }
@@ -141,6 +214,15 @@ body.folded { grid-template-columns: minmax(0, 1fr) 0px; }
     #panel .col section:last-child { border-bottom: 0; }
     #sailsteer { width: 100%; }
 }
+@media (min-width: 761px) {
+    body.learn { --panel: 380px; }
+}
+/* the buttons wrap to two rows */
+@media (max-width: 1060px) {
+    .learn #keys { display: none; }
+    #coach { bottom: 14px; }
+    #track { width: 80px; top: 104px; }
+}
 @media (max-width: 760px) {
     :root { --panel: 100%; }
     body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 52dvh 48dvh; }
@@ -148,6 +230,13 @@ body.folded { grid-template-columns: minmax(0, 1fr) 0px; }
     #view { height: 100%; }
     #panel { height: 48dvh; border-left: 0; border-top: 1px solid var(--line); }
     #help, #phone { display: none; }
+    #coach { bottom: 42px; width: calc(100% - 16px); padding: 8px 12px; }
+    #welcome { position: fixed; inset: 12px 12px auto; z-index: 5; translate: none; width: auto; max-height: calc(100dvh - 24px); padding: 16px 18px; }
+    #welcome p { font-size: .95rem; line-height: 1.4; }
+    #coachSay { font-size: .95rem; }
     #fold { right: auto; left: 50%; bottom: 0; translate: -50% 0; height: auto; padding: 8px 26px; border: 1px solid var(--line); border-bottom: 0; border-radius: 9px 9px 0 0; }
-    #fold span, #mini span { display: block; rotate: 90deg; }
+    .learn.folded #overview { display: none; }
+    .folded #coach { bottom: 94px; width: calc(100% - 16px); }
+    .folded #coachSay { font-size: .95rem; }
+    #fold span, #mini > span { display: block; rotate: 90deg; }
 }

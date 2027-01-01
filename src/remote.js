@@ -1,14 +1,17 @@
 // The phone remote: a wheel, keys and readings for the simulator on the big screen
-import { DEG, HEADSAILS, KN, RUDDER_MAX, polar as polarSpeed, wrap } from './physics.js';
+import { DEG, HEADSAILS, KN, RUDDER_MAX, bellySide, polar as polarSpeed, wrap } from './physics.js';
 import { BUSY, FULL, Link, NO_HOST, REPLACED, TOO_MUCH, secret } from './link.js';
+import { TACKS, FEEL, WHEEL_TURN, coast, noGoPath, pointOfSail, sailPath, tackSide, thrown } from './dial.js';
+import { LESSONS } from './course.js';
 import { lang, noRelay, num, tr, translatePage } from './i18n.js';
 
 translatePage();
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(Math.max(x, a), b);
-const TURN = .7 * 360, RUDDER = RUDDER_MAX / DEG;   // wheel degrees to full rudder, rudder degrees
-const START = { momentum: .2, friction: 10, water: 50, notch: 8, wind: 7, gust: 40, sound: true, dial: true, knots: lang !== 'sv' };
+const TURN = WHEEL_TURN, RUDDER = RUDDER_MAX / DEG;   // wheel degrees to full rudder, rudder degrees
+const START = { ...FEEL, notch: 8, wind: 7, windDir: 225, gust: 40, sea: .6, sound: true, dial: true, knots: lang !== 'sv' };
 const set = { ...START };
 try { Object.assign(set, JSON.parse(localStorage.getItem('remote'))); } catch { /* defaults */ }
+const WEATHER = ['wind', 'windDir', 'gust', 'sea'];
 const save = () => { try { localStorage.setItem('remote', JSON.stringify(set)); } catch { /* not remembered */ } };
 
 // --- the boat as the simulator last described her, eased from one message to the next
@@ -77,11 +80,18 @@ function receive(m) {
     // give a fresh grip of the wheel time to get through before believing that someone else has it
     if (!m.own && !wheel.hand && heard - grabbed > 900) { own = false; }
     if (own) { boat.pilot = 'manual'; }
-    for (const id of ['wind', 'gust']) {
+    for (const id of WEATHER) {
         if (set[id] !== m[id] && heard - (changed[id] || 0) > 1500) {
             set[id] = m[id];
             sliders();
         }
+    }
+    if (!m.learn && looking) {
+        looking = false;
+        tab = 0;
+    }
+    if (!m.learn) {
+        listing = false;
     }
     lamps();
 }
@@ -122,6 +132,15 @@ function report(now) {
         swipe = [0, 0, 0, 0, 0];
         swiped = now;
     }
+    if (now - hauled > (link.direct ? 30 : 100)) {
+        for (const id in pulled) {
+            if (pulled[id] !== null) {
+                send(id, pulled[id]);
+                pulled[id] = null;
+                hauled = now;
+            }
+        }
+    }
     if (now - heard > 3000) { wait('Väntar på simulatorn. Skanna en ny kod om det dröjer.'); } else if (!$('wait').hidden && !over) { wait(''); }
 }
 
@@ -148,6 +167,7 @@ for (const type of ['pointerup', 'touchend', 'click']) { document.addEventListen
 
 // --- wheel: angle and speed in degrees. The notch is a dead band round amidships, outside the 0.7 turns
 const wheel = { a: 0, w: 0, hand: null };
+let hauled = 0;
 const MAX = () => TURN + set.notch;
 const shown = () => Math.sign(wheel.a) * Math.max(Math.abs(wheel.a) - set.notch, 0);
 const move = d => {
@@ -163,7 +183,7 @@ const polar = e => {
 };
 $('wheel').addEventListener('pointerdown', e => {
     const p = polar(e);
-    if (p.r > 1.08 || p.r < .2) { return; }
+    if (p.r > 1.08 || p.r < .2 || boat.learn && boat.learn.pilot) { return; }
     try { $('wheel').setPointerCapture(e.pointerId); } catch { /* already lifted */ }
     grab();
     // a second hand takes over from the first
@@ -182,9 +202,7 @@ $('wheel').addEventListener('pointermove', e => {
 const release = e => {
     const h = wheel.hand;
     if (!h || h.id !== e.pointerId) { return; }
-    // speed over the last moments, none if the hand had stopped
-    const log = h.log.filter(([t]) => e.timeStamp - t < 90);
-    wheel.w = log.length > 1 && set.momentum ? clamp(log.reduce((s, [, d]) => s + d, 0) / Math.max((e.timeStamp - log[0][0]) / 1000, .02), -900, 900) : 0;
+    wheel.w = set.momentum ? thrown(h.log, e.timeStamp) : 0;
     wheel.hand = null;
 };
 for (const type of ['pointerup', 'pointercancel']) { $('wheel').addEventListener(type, release); }
@@ -198,13 +216,11 @@ function spin(dt) {
         follow();
         return;
     }
-    if (!wheel.hand) {
-        // the flow trails the blade back to 0
-        const off = shown() / TURN * RUDDER, push = -clamp(off, -15, 15) * set.water * .9 * (boat.u / 3) ** 2;
-        // dry friction fades close to the resting place, or the wheel would stop short of it
-        const drag = set.friction * 10 * Math.min(Math.abs(off) / 6, 1) * dt;
-        wheel.w = (wheel.w + push * dt) * Math.exp(-dt / Math.max(set.momentum, .01));
-        wheel.w -= clamp(wheel.w, -drag, drag);
+    if (boat.learn && boat.learn.locked) {
+        wheel.w = 0;
+    } else if (!wheel.hand) {
+        // heavier in the course, there the sheets need the hand too
+        wheel.w = coast(wheel.w, shown() / TURN, boat.u, dt, set, boat.learn ? .5 : 1);
         const old = Math.abs(wheel.a);
         move(wheel.w * dt);
         if (Math.abs(wheel.a) === MAX() && old < MAX()) { wheel.w *= -.2; }
@@ -240,7 +256,7 @@ const engage = i => {
         lastWheel = null;
     }
 };
-const TABS = ['Styr', 'Segel', 'Väder', 'Vy', 'Känsla'], VIEWS = ['tour', 'drone', 'helm'], SEATS = ['auto', 'lee'], STEPS = [-10, -1, 1, 10], heads = Object.keys(HEADSAILS).filter(h => h !== 'none'), changed = {};
+const TABS = ['Styr', 'Segel', 'Väder', 'Vy', 'Känsla', 'Mer'], VIEWS = ['tour', 'drone', 'helm'], SEATS = ['auto', 'lee'], STEPS = [-10, -1, 1, 10], heads = Object.keys(HEADSAILS).filter(h => h !== 'none'), changed = {};
 let tab = 0;
 keys('tabs', TABS, i => { tab = i; });
 keys('course', ['−10°', '−1°', '+1°', '+10°'], i => {
@@ -266,6 +282,25 @@ keys('view', ['Rundtur', 'Drönare', 'Rorsman'], i => {
         swipe = [0, 0, 0, 0, 0];
     }
     send('view', boat.view = VIEWS[i]);
+});
+// some keys want a second tap
+let armed = '', disarm = 0;
+const sure = (name, act) => {
+    clearTimeout(disarm);
+    if (armed === name) {
+        armed = '';
+        act();
+        return;
+    }
+    armed = name;
+    disarm = setTimeout(() => {
+        armed = '';
+        lamps();
+    }, 4000);
+};
+const MORE = ['Seglarkurs', 'Paus', 'Börja om', 'Koppla från'];
+keys('more', MORE, i => {
+    if (i === 3) { sure(MORE[3], () => send('bye')); } else { send(['course', 'pause', 'reset'][i], i ? undefined : 'open'); }
 });
 keys('seat', ['Lovart', 'Lä', 'Centrera vyn'], i => {
     if (i < 2) { send('seat', boat.seat = SEATS[i]); } else { send('centre'); }
@@ -330,17 +365,100 @@ async function setAim(on) {
 }
 keys('aim', ['Vrid telefonen'], () => { setAim(!aiming); });
 $('aim0').insertAdjacentHTML('beforebegin', '<i></i>');
+// --- sailing school: sheets pulled sideways like a rope, from where the finger happens to land
+const ROPES = { sheet: ['Skot för båda seglen', 'both'], main: ['Storskot', 'split'], port: ['Fockskot babord', 'split', -1], stbd: ['Fockskot styrbord', 'split', 1] };
+const rope = { sheet: 1, main: 1, port: 0, stbd: 0 }, pulled = { sheet: null, main: null, jib: null }, held = {};
+const STAGES = ['show', 'again', 'next'];
+for (const [id, [name, , side]] of Object.entries(ROPES)) {
+    const ends = side ? ['', ''] : ['släppt', 'hemskotat'].map(s => `<small>${tr(s)}</small>`), other = side < 0 ? 'stbd' : 'port';
+    $('ropes').insertAdjacentHTML('beforeend', `<div class="rope" id="r-${id}" role="slider" tabindex="0" aria-label="${tr(name)}" aria-valuemin="0" aria-valuemax="100"><span>${ends[0]}<b>${tr(name)}</b>${ends[1]}</span><i></i></div>`);
+    const el = $('r-' + id), pull = d => {
+        const old = rope[id];
+        rope[id] = clamp(old + d, 0, 1);
+        if (rope[id] === old) { return; }
+        held[id] = performance.now();
+        pulled[side ? 'jib' : id] = (side || 1) * rope[id];
+        // taking in one jib sheet lets go the other
+        if (side && rope[other]) {
+            rope[other] = 0;
+            held[other] = held[id];
+            click(1300, .03, .35, 12);
+        }
+        if (rope[id] === 1) { click(150, .09, .8, 35); }
+    };
+    let finger = null;
+    el.addEventListener('pointerdown', e => {
+        el.setPointerCapture(e.pointerId);
+        finger = { id: e.pointerId, x: e.clientX };
+    });
+    el.addEventListener('pointermove', e => {
+        if (!finger || finger.id !== e.pointerId) { return; }
+        pull((e.clientX - finger.x) / (el.clientWidth - 46));
+        finger.x = e.clientX;
+    });
+    for (const type of ['pointerup', 'pointercancel']) { el.addEventListener(type, () => { finger = null; }); }
+    el.addEventListener('keydown', e => {
+        const d = { ArrowLeft: -.05, ArrowRight: .05 }[e.key];
+        if (d) { pull(d); }
+    });
+}
+// the coach gives way to the camera controls
+let looking = false;
+keys('eyes', ['Vy'], () => {
+    looking = !looking;
+    tab = looking ? 3 : 0;
+});
+keys('school', ['Visa mig', 'Börja om steget', 'Hoppa över'], i => send('learn', STAGES[i]));
+let listing = false;
+keys('list', ['Övningar'], () => { listing = !listing; });
+const LAST = ['Börja om kursen', 'Avsluta kursen'];
+keys('lessons', [...LESSONS.map(l => l.name), ...LAST], i => {
+    const pick = v => {
+        listing = false;
+        send('course', v);
+    };
+    if (i < LESSONS.length) { pick(i); } else if (i > LESSONS.length) { pick('leave'); } else { sure(LAST[0], () => pick('restart')); }
+});
+keys('hold', ['Lås rodret'], () => {
+    // a hand still on the wheel would turn it on
+    wheel.hand = null;
+    wheel.w = 0;
+    send('learn', 'lock');
+});
+function school() {
+    const l = boat.learn;
+    document.body.classList.toggle('learn', !!l);
+    document.body.classList.toggle('looking', looking);
+    document.body.classList.toggle('listing', listing);
+    if (!l) { return; }
+    say('lName', `${tr(l.name)} ${l.done || l.intro ? '' : `${l.n}/${l.of}`}`);
+    say('lSay', tr(l.say));
+    say('lTip', l.demo ? tr('Visar') + (l.tip ? ': ' + tr(l.tip) : '') : tr(l.tip));
+    say('lPoint', tr(pointOfSail(boat.twa)));
+    say('lTack', tr(TACKS[tackSide(boat.twa)]));
+    $('lTack').dataset.side = tackSide(boat.twa);
+    $('lProg').firstElementChild.style.scale = `${l.prog} 1`;
+    $('hold').hidden = !l.lock;
+    say('schoolNext', tr(l.intro ? 'Börja' : l.done ? 'Nästa' : 'Hoppa över'));
+    for (const id in ROPES) {
+        const el = $('r-' + id), side = ROPES[id][2], v = side ? Math.max(side * l.jib, 0) : l[id];
+        el.hidden = l.levers !== ROPES[id][1];
+        if (performance.now() - (held[id] || -1e4) > 900) { rope[id] += (v - rope[id]) * .2; }
+        el.style.setProperty('--at', rope[id].toFixed(3));
+        el.setAttribute('aria-valuenow', Math.round(rope[id] * 100));
+    }
+}
 keys('feel', ['Hack', 'Klickljud', 'Vindros', 'Återställ'], i => {
     if (i === 0) { set.notch = set.notch ? 0 : START.notch; }
     if (i === 1) { set.sound = !set.sound; }
     if (i === 2) { set.dial = !set.dial; }
-    if (i === 3) { Object.assign(set, START, { wind: set.wind, gust: set.gust, knots: set.knots }); }
+    if (i === 3) { Object.assign(set, START, { ...Object.fromEntries(WEATHER.map(id => [id, set[id]])), knots: set.knots }); }
     sliders();
     save();
 });
 const unit = () => set.knots ? tr('knop') : 'm/s';
 const windText = v => num(set.knots ? v / KN : v, 1);
-const UNIT = { momentum: v => num(v, 2) + ' s', friction: v => v + ' %', water: v => v + ' %', wind: v => windText(v) + ' ' + unit(), gust: v => v + ' %' };
+const UNIT = { momentum: v => num(v, 2) + ' s', friction: v => v + ' %', water: v => v + ' %', wind: v => windText(v) + ' ' + unit(), windDir: v => v + '°', gust: v => v + ' %', sea: v => num(v, 1) + ' m' };
 function sliders() {
     for (const id in UNIT) {
         $(id).value = set[id];
@@ -352,7 +470,7 @@ for (const id in UNIT) {
         set[id] = +$(id).value;
         sliders();
         save();
-        if (id === 'wind' || id === 'gust') {
+        if (WEATHER.includes(id)) {
             // the last value always goes out, but not every one on the way
             changed[id] = performance.now();
             clearTimeout(changed[id + 'Timer']);
@@ -372,10 +490,20 @@ function lamps() {
     light('modes', MODES.indexOf(boat.pilot));
     light('heads', boat.head === 'none' ? heads.length : heads.indexOf(boat.head));
     light('reefs', boat.reef);
+    light('eyes', looking ? 0 : -1);
     light('view', VIEWS.indexOf(boat.view));
     light('aim', aiming ? 0 : -1);
     light('seat', SEATS.indexOf(boat.seat));
     $('seat').classList.toggle('aboard', boat.view === 'helm');
+    light('school', boat.learn && boat.learn.demo ? 0 : -1);
+    const l = boat.learn, ask = name => tr(armed === name ? 'Säkert? Tryck igen' : name), label = (id, t) => { const s = $(id).previousElementSibling; if (s.textContent !== t) { s.textContent = t; $(id).setAttribute('aria-label', t); } };
+    lamp($('more1').parentElement, !!boat.paused);
+    label('more3', ask(MORE[3]));
+    light('list', listing ? 0 : -1);
+    light('lessons', l ? l.at : -1);
+    LESSONS.forEach((q, i) => label('lessons' + i, `${l && l.passed.includes(i) ? '✓' : q.extra ? '+' : i + 1} ${tr(q.name)}`));
+    label('lessons' + LESSONS.length, ask(LAST[0]));
+    light('hold', boat.learn && boat.learn.locked ? 0 : -1);
     [set.notch, set.sound, set.dial].forEach((v, i) => lamp($('feel' + i).parentElement, !!v));
 }
 
@@ -416,17 +544,14 @@ function suede() {
     return cv.toDataURL();
 }
 $('rim').setAttribute('href', suede());
+$('nogo').setAttribute('d', noGoPath(133));
+$('school2').previousElementSibling.id = 'schoolNext';
 $('spokes').innerHTML = [0, 72, 144, 216, 288].map(a => `<path d="M0-130V-181" transform="rotate(${a})"/>`).join('');
 $('card').innerHTML = Array.from({ length: 36 }, (_, i) => `<path d="M0-133V${i % 3 ? -126 : -121}" stroke="#5f6f7b" stroke-width="2" transform="rotate(${i * 10})"/>`
     + (i % 3 ? '' : `<text y="-107" transform="rotate(${i * 10})">${tr({ 0: 'N', 9: 'Ö', 18: 'S', 27: 'V' }[i] || String(i * 10))}</text>`)).join('');
 const turn = (id, a, at = '') => $(id).setAttribute('transform', `${at}rotate(${a.toFixed(2)})`);
 const side = a => Math.round(a) ? tr(a < 0 ? 'babord' : 'styrbord') : '';
 const say = (id, t) => { if ($(id).textContent !== t) { $(id).textContent = t; } };
-const sail = (y, len, a, w) => {
-    // a chord from the tack with its belly to leeward
-    const s = Math.sin(a), k = Math.cos(a), at = (l, b) => `${(-s * l - k * b).toFixed(1)} ${(y + k * l - s * b).toFixed(1)}`;
-    return `M${at(0, 0)}Q${at(len * .45, Math.sign(a) * w)} ${at(len, 0)}`;
-};
 const compass = a => String((Math.round(a / DEG) + 360) % 360).padStart(3, '0') + '°';
 const sideShort = a => tr(a < 0 ? ' BB' : ' SB');
 const perf = { u: 0, vmg: 0 };
@@ -441,14 +566,17 @@ function draw() {
     turn('twaMark', f.twa / DEG);
     turn('blade', -rud, 'translate(0 50) ');
     turn('helmBlade', -rud);
-    $('main').setAttribute('d', boat.reefPos < .97 ? sail(-14, 56, boat.boom, 7) : '');
-    $('jib').setAttribute('d', boat.headSet > .1 ? sail(-60, { jib: 44, code0: 66, gennaker: 74 }[boat.headType] || 0, boat.headAngle, { jib: 6, code0: 11, gennaker: 20 }[boat.headType]) : '');
-    $('dial').style.display = set.dial ? '' : 'none';
+    $('main').setAttribute('d', boat.reefPos < .97 ? sailPath(-14, 56, boat.boom, 7) : '');
+    $('jib').setAttribute('d', boat.headSet > .1 ? sailPath(-60, { jib: 44, code0: 66, gennaker: 74 }[boat.headType] || 0, boat.headAngle, { jib: 6, code0: 11, gennaker: 20 }[boat.headType], bellySide(boat.headType, boat.headAngle, boat.awa)) : '');
+    $('dial').style.display = set.dial || boat.learn ? '' : 'none';
     $('goal').style.display = hand ? 'none' : '';
     turn('goal', (boat.pilot === 'compass' ? boat.target - boat.hdg : boat.target) / DEG);
+    school();
     say('hdg', compass(boat.hdg));
     say('twd', compass(f.twd));
-    say('bsp', num(Math.max(boat.u / KN, 0), 1));
+    const drift = boat.learn ? boat.learn.drift : null;
+    say('bspName', tr(drift === null ? 'Fart' : 'Drift'));
+    say('bsp', num(Math.max(drift === null ? boat.u : drift, 0) / KN, 1));
     say('vmg', num(perf.vmg / KN, 1));
     say('polar', best > .5 && Math.abs(f.twa) > 35 * DEG && !boat.turn ? String(Math.round(perf.u / KN / best * 100)) : '–');
     say('awa', Math.abs(Math.round(awa)) + '°');

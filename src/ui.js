@@ -1,4 +1,4 @@
-import { DEG, KN, REEFS, HEADSAILS, BOOM_MAX, RUDDER_MAX, polar, boomLimit, headLimit } from './physics.js';
+import { DEG, KN, REEFS, HEADSAILS, BOOM_MAX, RUDDER_MAX, polar, boomLimit, headLimit, bellySide } from './physics.js';
 import { lang, tr, num } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -6,7 +6,7 @@ const deg = r => Math.round(r / DEG);
 const compass = r => String(((deg(r) % 360) + 360) % 360).padStart(3, '0') + '°';
 
 // coloured part of a slider track: from the left end, or from the middle on sliders with two sides
-const paint = e => {
+export const paint = e => {
     const p = (e.value - e.min) / (e.max - e.min) * 100, from = +e.min < 0 ? 50 : 0;
     e.style.setProperty('--from', Math.min(from, p) + '%');
     e.style.setProperty('--to', Math.max(from, p) + '%');
@@ -35,7 +35,7 @@ export class Panel {
         });
         radio('camera', act.camera);
         radio('seat', act.seat);
-        radio('light', act.light);
+        this.act = act;
         this.takeOver = act.takeOver;
         radio('pilot', v => this.setPilot(v));
         radio('reef', v => {
@@ -51,12 +51,18 @@ export class Panel {
             c.autoTrim = false;
             $('autotrim').checked = false;
         };
-        for (const [id, k] of [['mainSheet', 100], ['headSheet', 100], ['traveller', 100], ['kicker', 100]]) {
+        for (const id of ['mainSheet', 'traveller', 'kicker']) {
             range(id, v => {
                 manual();
-                c[id] = v / k;
+                c[id] = v / 100;
             });
         }
+        // the jib is sheeted to one side or the other, with both sheets loose in the middle
+        range('headSheet', v => {
+            manual();
+            c.headSheet = Math.abs(v) / 100;
+            if (c.head === 'jib') { c.jibSide = Math.sign(v) || c.jibSide; }
+        });
         $('autotrim').addEventListener('change', () => {
             this.takeOver();
             c.autoTrim = $('autotrim').checked;
@@ -113,6 +119,15 @@ export class Panel {
         this.windUnit = unit;
         this.dirty = .1;
         document.querySelectorAll('.wu').forEach(e => { e.textContent = unit; });
+    }
+
+    weather(tws, hs, gust) {
+        Object.assign(this.env, { tws, hs, gust });
+        for (const [id, v] of [['wind', tws], ['sea', hs], ['gust', gust * 100]]) {
+            $(id).value = v;
+            paint($(id));
+        }
+        this.act.sea();
     }
 
     check(name, value) {
@@ -207,10 +222,15 @@ export class Panel {
         set('target', c.pilot === 'manual' ? tr('Hand') : c.pilot === 'compass' ? compass(c.target) : side(c.target));
         $('autorow').classList.toggle('off', c.pilot === 'manual');
         const act = document.activeElement;
-        const put = (id, v) => { if (act !== $(id) || c.autoTrim || id === 'wheel' && c.pilot !== 'manual') { $(id).value = v; } paint($(id)); };
+        const put = (id, v) => { if (act !== $(id) || c.autoTrim || id === 'wheel' && c.pilot !== 'manual' || id === 'headSheet' && !c.jibSide) { $(id).value = v; } paint($(id)); };
         put('wheel', c.wheel * 100);
         put('mainSheet', c.mainSheet * 100);
-        put('headSheet', c.headSheet * 100);
+        const jib = c.head === 'jib', led = c.jibSide || -Math.sign(b.headAngle) || 1, sheet = $('headSheet');
+        if (jib !== +sheet.min < 0) {
+            sheet.min = jib ? -100 : 0;
+            sheet.classList.toggle('sides', jib);
+        }
+        put('headSheet', c.headSheet * 100 * (jib ? led : 1));
         put('traveller', c.traveller * 100);
         put('kicker', c.kicker * 100);
         set('wheelOut', Math.round(Math.abs(c.wheel) * 100) + tr(' %') + (Math.abs(c.wheel) < .005 ? '' : tr(c.wheel < 0 ? ' BB' : ' SB')));
@@ -220,7 +240,7 @@ export class Panel {
         mark('target', c.pilot === 'awa' ? deg(c.target) : 0);
         const hs = v => v > .985 ? tr('hemskotat') : v < .015 ? tr('släppt') : Math.round(v * 100) + tr(' %');
         set('mainSheetOut', hs(c.mainSheet) + tr(', bom ') + Math.abs(deg(b.boom)) + '°');
-        set('headSheetOut', c.head === 'none' ? '–' : hs(c.headSheet));
+        set('headSheetOut', c.head === 'none' ? '–' : hs(c.headSheet) + (jib && c.headSheet > .015 ? tr(led < 0 ? ' BB' : ' SB') : ''));
         set('travellerOut', Math.abs(c.traveller) < .03 ? tr('midskepps') : Math.round(Math.abs(c.traveller) * 100) + tr(c.traveller > 0 ? ' % lä' : ' % lovart'));
         set('kickerOut', Math.round(c.kicker * 100) + tr(' %'));
         set('windOut', wind(this.env.tws) + ' ' + this.windUnit);
@@ -230,6 +250,10 @@ export class Panel {
         $('headSheet').disabled = c.head === 'none';
         this.hint('mainHint', c.reef > .9 ? null : o.mainAlpha, o.mainLuff, boomLimit(c.mainSheet, 0) > BOOM_MAX - 2, o.awa, c.mainSheet, b);
         this.hint('headHint', c.head === 'none' ? null : o.headAlpha, o.headLuff, headLimit(c.head, c.headSheet) > HEADSAILS[c.head].d1 - 1, o.awa, c.headSheet, b);
+        if (jib && c.jibSide && c.jibSide * o.awa > 0 && c.headSheet > .5) {
+            $('headHint').textContent = tr('Back: focken står i lovart');
+            $('headHint').className = 'hint bad';
+        }
         const h = HEADSAILS[c.head], a = Math.abs(s.awa) / DEG;
         if (h.awa && !b.turn && (a < h.awa[0] - 4 || a > h.awa[1] + 4)) {
             $('headHint').textContent = a < h.awa[0] ? tr('För högt: fall av till ') + h.awa[0] + '°' : tr('För lågt: lova till ') + h.awa[1] + '°';
@@ -338,8 +362,8 @@ export class Panel {
         g.lineWidth = 3;
         g.stroke();
         // sails
-        const sail = (x, y, a, l, col) => {
-            const ex = x + Math.sin(a) * l, ey = y + Math.cos(a) * l, nx = Math.cos(a) * Math.sign(a) * l * .16, ny = -Math.sin(a) * Math.sign(a) * l * .16;
+        const sail = (x, y, a, l, col, side = Math.sign(a)) => {
+            const ex = x + Math.sin(a) * l, ey = y + Math.cos(a) * l, nx = Math.cos(a) * side * l * .16, ny = -Math.sin(a) * side * l * .16;
             g.beginPath();
             g.moveTo(x, y);
             g.quadraticCurveTo((x + ex) / 2 + nx, (y + ey) / 2 + ny, ex, ey);
@@ -348,7 +372,7 @@ export class Panel {
             g.stroke();
         };
         if (this.boat.reefPos < .95) { sail(0, -34, -this.boat.boom, 92, PAL.text); }
-        if (this.boat.headSet > .1) { sail(0, -116, -this.boat.headAngle, { jib: 80, code0: 118, gennaker: 128, none: 0 }[this.boat.headType], this.boat.headType === 'gennaker' ? PAL.accent : PAL.dim); }
+        if (this.boat.headSet > .1) { sail(0, -116, -this.boat.headAngle, { jib: 80, code0: 118, gennaker: 128, none: 0 }[this.boat.headType], this.boat.headType === 'gennaker' ? PAL.accent : PAL.dim, -bellySide(this.boat.headType, this.boat.headAngle, (this.boat.filt || this.boat.out).awa)); }
         // rudder
         g.save();
         g.translate(0, 112);

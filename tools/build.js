@@ -21,18 +21,24 @@ async function run() {
     if (!relay) { for (const f of ['remote.html', 'remote.css', 'remote.js']) { rmSync('dist/' + f, { force: true }); } }
     const styles = ['style.css', ...relay ? ['remote.css'] : []], pages = ['index.html', ...relay ? ['remote.html'] : []];
     for (const f of styles) { writeFileSync('dist/' + f, readFileSync(f)); }
+    // for the home screen
+    writeFileSync('dist/icon.png', readFileSync(resolve(dir, 'icon.png')));
+    writeFileSync('dist/manifest.json', JSON.stringify({
+        start_url: './', name: `${boat.name} simulator`, short_name: boat.name, display: 'standalone', background_color: '#0b1014', theme_color: '#0b1014',
+        icons: ['any', 'maskable'].map(purpose => ({ src: `icon.png?v=${hash('icon.png')}`, sizes: '512x512', type: 'image/png', purpose }))
+    }));
     // content hash on the links, so browsers fetch changed files
     const title = boat.name.replace(/[&<]/g, c => ({ '&': '&amp;', '<': '&lt;' })[c]);
     for (const page of pages) {
         writeFileSync('dist/' + page, readFileSync(page, 'utf8').replace('{{boat}}', () => title)
-            .replace(/(href|src)="(style\.css|remote\.css|lang\.js|app\.js|remote\.js)"/g, (m, attr, f) => `${attr}="${f}?v=${hash(f)}"`));
+            .replace(/(href|src)="(style\.css|remote\.css|lang\.js|app\.js|remote\.js|manifest\.json|icon\.png)"/g, (m, attr, f) => `${attr}="${f}?v=${hash(f)}"`));
     }
     console.log(`${boat.name}: dist/ ready${relay ? ', phone remote over ' + relay : ', no phone remote'}`);
 }
 
-if (existsSync(dir + '/boat.js') && existsSync(dir + '/boat.glb')) {
+if (['boat.js', 'boat.glb', 'icon.png'].every(f => existsSync(resolve(dir, f)))) {
     run();
 } else {
-    console.error(`boats/${folder}/ needs boat.js and boat.glb`);
+    console.error(`boats/${folder}/ needs boat.js, boat.glb and icon.png`);
     process.exitCode = 1;
 }

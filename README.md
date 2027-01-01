@@ -43,6 +43,22 @@ The address follows the mode, so each one can be linked to: `#drone`, `#helm`, `
 
 Steering, changing sails or trimming hands the boat over to you.
 
+## Phone remote
+
+With a relay set up, the simulator gets a button that shows a QR code. Scan it, and the phone becomes the wheel, with autopilot, sails, wind, camera and instruments. Swipe to look around, or turn the phone itself. Everything on the way can be done from the phone: start the sailing course, pick an exercise, pause, or hand over to the next phone. For a TV, open the simulator with `?phone` in the address and it shows the code right away, unless it is keeping the place for a phone. The computer is kept awake as long as a phone is connected. The panel on the big screen folds away, and comes back when the phone is disconnected. One phone at a time can steer. It keeps its place if it loses the line, but not for more than two minutes, and not if it is left untouched for ten. Disconnect, in the simulator or on the phone, lets the next one in at once. Either way there is a new code to scan. It comes up by itself when the phone disconnects, or when a phone is gone and nobody has touched the computer since it connected. If the phone disappears while steering by hand, the autopilot takes over.
+
+![The phone as wheel and instruments, and its camera tab](images/remote.jpg)
+
+The relay in `relay/` is a [Cloudflare Worker](https://developers.cloudflare.com/workers/) with a Durable Object and runs on the free plan. It introduces the two to each other, and carries the data only when they can not reach each other directly.
+
+The free plan allows [100,000 requests a day](https://developers.cloudflare.com/durable-objects/platform/pricing/), shared by all visitors. Connected directly, a phone hardly uses any. Through the relay every message counts, about 13 a second while the wheel is turning, so count on two hours or more of that a day. When the quota is used up, no new phones can connect until midnight UTC, and both sides say so. Phones with a direct connection carry on, and the simulator itself is not affected.
+
+1. In `relay/`, run `npm install`, `npx wrangler login` and `npm run deploy`. Note the address it prints.
+2. Run `npx wrangler secret put ORIGINS` and enter the address of your site, like `https://www.example.com`. Several are separated by spaces. The relay turns everyone else away.
+3. Write that address in a file called `relay.url` in the project folder, or set it as `RELAY`, and build again.
+
+Without an address the button and the phone's page are left out. The button is also hidden when the relay does not answer. To try it on one computer, run `npm run dev` in `relay/` and build with `RELAY=http://127.0.0.1:8787 npm run build`.
+
 ## Sailing course
 
 The button Sailing course swaps the instruments for a simple wind dial, the wheel, a tiller on the boat and the sheets, and a coach who says what to do next. Each step is done when it has been held for a few seconds. Show me lets the simulator do it first.
@@ -69,22 +85,6 @@ A connected phone follows along and gets the wheel and the sheets as ropes to pu
 
 **Every type of boat heaves to in her own way, and some do not at all.** The exercise shows the principle. The behaviour here is set by `hoveTo` in `boat.js`, tuned to how an owner describes their Elan 333 and not measured. Try it on your own boat on a calm day with plenty of room to leeward.
 
-## Phone remote
-
-With a relay set up, the simulator gets a button that shows a QR code. Scan it, and the phone becomes the wheel, with autopilot, sails, wind, camera and instruments. Swipe to look around, or turn the phone itself. Everything on the way can be done from the phone: start the sailing course, pick an exercise, pause, or hand over to the next phone. For a TV, open the simulator with `?phone` in the address and it shows the code right away, unless it is keeping the place for a phone. The computer is kept awake as long as a phone is connected. The panel on the big screen folds away, and comes back when the phone is disconnected. One phone at a time can steer. It keeps its place if it loses the line, but not for more than two minutes, and not if it is left untouched for ten. Disconnect, in the simulator or on the phone, lets the next one in at once. Either way there is a new code to scan. It comes up by itself when the phone disconnects, or when a phone is gone and nobody has touched the computer since it connected. If the phone disappears while steering by hand, the autopilot takes over.
-
-![The phone as wheel and instruments, and its camera tab](images/remote.jpg)
-
-The relay in `relay/` is a [Cloudflare Worker](https://developers.cloudflare.com/workers/) with a Durable Object and runs on the free plan. It introduces the two to each other, and carries the data only when they can not reach each other directly.
-
-The free plan allows [100,000 requests a day](https://developers.cloudflare.com/durable-objects/platform/pricing/), shared by all visitors. Connected directly, a phone hardly uses any. Through the relay every message counts, about 13 a second while the wheel is turning, so count on two hours or more of that a day. When the quota is used up, no new phones can connect until midnight UTC, and both sides say so. Phones with a direct connection carry on, and the simulator itself is not affected.
-
-1. In `relay/`, run `npm install`, `npx wrangler login` and `npm run deploy`. Note the address it prints.
-2. Run `npx wrangler secret put ORIGINS` and enter the address of your site, like `https://www.example.com`. Several are separated by spaces. The relay turns everyone else away.
-3. Write that address in a file called `relay.url` in the project folder, or set it as `RELAY`, and build again.
-
-Without an address the button and the phone's page are left out. The button is also hidden when the relay does not answer. To try it on one computer, run `npm run dev` in `relay/` and build with `RELAY=http://127.0.0.1:8787 npm run build`.
-
 ## Use your own boat
 
 Everything that belongs to a boat is in one folder:
@@ -93,6 +93,7 @@ Everything that belongs to a boat is in one folder:
 |---|---|
 | `boats/elan333/boat.glb` | 3D model |
 | `boats/elan333/boat.js` | Name, hull, rig, sails, moving parts, cameras and tour settings |
+| `boats/elan333/icon.png` | Icon when the simulator is added to a home screen, 512 × 512 pixels |
 | `boats/elan333/polar.js` | Polar to compare the speed with, optional |
 | `boats/elan333/decals.js` | Battens and marks on the sails, optional |
 

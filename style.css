@@ -24,12 +24,18 @@ body { display: grid; grid-template-columns: minmax(0, 1fr) var(--panel); backgr
 #fade { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
 #scene.drag { cursor: grabbing; }
 #loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); font-size: 1.25rem; color: var(--dim); }
-#topbar { position: absolute; top: 14px; left: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* in full screen iPads put their own close button in the corner, 59 px wide and 20 px in */
+:root { --cross: 0px; --bar: 35px; }
+:root:is(:fullscreen, :-webkit-full-screen) { --cross: min(78px, env(fullscreen-inset-top, 0px)); }
+#topbar { position: absolute; top: calc(14px - min(7px, var(--cross))); left: calc(14px + var(--cross)); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 #topbar legend { display: none; }
+#full:not([hidden]) { display: grid; align-self: stretch; place-content: center; }
+#full svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+#full[aria-pressed="false"] .in, #full[aria-pressed="true"] .out { display: none; }
 #topbar .seg, #topbar button:not(:active, [aria-pressed="true"]) { background: rgb(11 16 20 / .72); }
 #help, #message { position: absolute; left: 50%; translate: -50% 0; margin: 0; text-shadow: 0 1px 4px rgb(0 0 0 / .7); pointer-events: none; white-space: nowrap; }
 #help { bottom: 12px; width: max-content; max-width: calc(100% - 90px); font-size: .8rem; text-align: center; text-wrap: balance; white-space: normal; opacity: .85; }
-#message { top: 70px; font-size: 1.1rem; font-weight: 600; }
+#message { top: calc(var(--bar) + 35px); font-size: 1.1rem; font-weight: 600; }
 #panel { position: relative; width: var(--panel); height: 100dvh; overflow-y: auto; border-left: 1px solid var(--line); padding: 6px 12px; scrollbar-width: thin; }
 #panel section { border-bottom: 1px solid var(--line); padding: 7px 0; }
 #panel .col:last-child section:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -117,20 +123,24 @@ input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 16px; hei
 #mini > span { grid-row: span 2; font-size: 1.5rem; color: var(--dim); }
 #mini output { font-size: 2.6rem; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 #phone[hidden] { display: none; }
-:is(#phoneBox, #restartBox) { width: min(340px, calc(100vw - 24px)); padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); text-align: center; }
-:is(#phoneBox, #restartBox)::backdrop { background: rgb(5 8 10 / .6); }
-:is(#phoneBox, #restartBox) h2 { display: block; font-size: 1.1rem; }
-:is(#phoneBox, #restartBox) p { margin: 12px 0; font-size: .92rem; line-height: 1.35; }
-:is(#phoneBox, #restartBox) .line { justify-content: center; gap: 10px; margin: 0; }
-:is(#phoneBox, #restartBox) .line button { width: auto; padding: 7px 16px; font-size: .88rem; background: var(--bg); }
-:is(#phoneBox, #restartBox) [hidden] { display: none; }
+:is(#phoneBox, #restartBox, #homeBox) { width: min(340px, calc(100vw - 24px)); padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); text-align: center; }
+:is(#phoneBox, #restartBox, #homeBox)::backdrop { background: rgb(5 8 10 / .6); }
+:is(#phoneBox, #restartBox, #homeBox) h2 { display: block; font-size: 1.1rem; }
+:is(#phoneBox, #restartBox, #homeBox) p { margin: 12px 0; font-size: .92rem; line-height: 1.35; }
+:is(#phoneBox, #restartBox, #homeBox) .line { justify-content: center; gap: 10px; margin: 0; }
+:is(#phoneBox, #restartBox, #homeBox) .line button { width: auto; padding: 7px 16px; font-size: .88rem; background: var(--bg); }
+:is(#phoneBox, #restartBox, #homeBox) [hidden] { display: none; }
 #qr svg { display: block; width: 100%; background: #fff; border-radius: 8px; }
 /* sailing school */
 #school, #overview, #coach, #welcome, #keys, .learn #panel > .col, .learn #help, .learn :is(#pause, #reset), .learn #camera label:first-of-type { display: none; }
-.learn #school, .learn #coach, .learn #keys { display: block; }
+.learn #coach, .learn #keys { display: block; }
+/* everything fits without scrolling: the dial takes the height that is left */
+.learn #school { display: flex; flex-direction: column; height: 100%; }
+#school > section { flex: none; }
+#school > #cView { flex: 1 1 0; min-height: 200px; max-height: 384px; container-type: size; }
 .learn #panel { display: block; }
 #course[aria-pressed="true"] { background: var(--accent); }
-#cWheel { position: relative; width: min(100%, 320px); margin: 0 auto; }
+#cWheel { position: relative; width: min(100%, 240px); width: min(100cqw, 100cqh - 64px, 320px); margin: 0 auto; }
 /* under the rudder */
 #cLock { position: absolute; left: 50%; top: 77.5%; translate: -50% -50%; width: auto; padding: 5px 9px; font-size: .78rem; line-height: 1.2; white-space: nowrap; }
 #cDial { display: block; width: 100%; touch-action: none; cursor: grab; }
@@ -162,7 +172,6 @@ input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 16px; hei
 #school [hidden] { display: none; }
 .ends { grid-column: 1 / -1; display: flex; justify-content: space-between; margin-top: 1px; }
 #school .line { gap: 6px; margin: 0; }
-#school .lessons + .line { margin-top: 12px; }
 #school .line button { flex: 1 1 auto; width: auto; padding: 8px 6px; }
 #school button:disabled { opacity: .4; cursor: default; }
 #school .go, #cStart { background: var(--accent); color: #14100a; font-weight: 600; }
@@ -170,7 +179,10 @@ input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 16px; hei
 .lessons button { display: flex; gap: 10px; text-align: left; }
 .lessons b { width: 1em; text-align: center; color: var(--stbd); }
 .lessons [aria-pressed="true"] :is(b, small) { color: inherit; }
-.note { margin: 10px 0 4px; font-size: .78rem; line-height: 1.35; color: var(--dim); }
+#cList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+#cList > :is(.lessons, .line) { display: contents; }
+#cList button { align-items: center; gap: 6px; padding: 5px 8px; font-size: .82rem; line-height: 1.15; }
+.note { grid-column: 1 / -1; margin: 4px 0 0; font-size: .78rem; line-height: 1.35; color: var(--dim); }
 #coach { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; width: min(560px, calc(100% - 100px)); padding: 12px 16px; border-radius: 10px; background: rgb(11 16 20 / .8); pointer-events: none; }
 #coach p { margin: 3px 0 0; line-height: 1.35; }
 #coachSay { font-size: 1.08rem; font-weight: 600; text-wrap: pretty; }
@@ -187,13 +199,13 @@ input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 16px; hei
 body:not(.phoned) .byPhone, .phoned .byHand { display: none; }
 .learn.welcome :is(#coach, #keys) { display: none; }
 /* steering by phone: coach and lessons on the big picture, readable from a distance */
-.learn.folded #overview { display: grid; position: absolute; top: 14px; left: 14px; min-width: 230px; }
+.learn.folded #overview { display: grid; position: absolute; top: 14px; left: calc(14px + var(--cross)); min-width: 230px; }
 #overview button:not([aria-pressed="true"]) { background: rgb(11 16 20 / .72); }
 .folded #track { left: auto; right: 14px; top: 14px; }
 .folded #coach { bottom: 14px; width: min(700px, calc(100% - 380px)); }
 .folded #coachSay { font-size: 1.35rem; }
 .folded #coachTip { font-size: 1.15rem; }
-#track { position: absolute; top: 64px; left: 14px; width: 150px; border-radius: 10px; background: rgb(11 16 20 / .72); pointer-events: none; }
+#track { position: absolute; top: calc(var(--bar) + 29px); left: 14px; width: 150px; border-radius: 10px; background: rgb(11 16 20 / .72); pointer-events: none; }
 #trackLine { fill: none; stroke: var(--text); stroke-width: 1.5; }
 #trackBoat { fill: var(--accent); }
 /* folding: the panel keeps its size and slides out while its track closes */
@@ -221,7 +233,7 @@ body.folded { grid-template-columns: minmax(0, 1fr) 0px; }
 @media (max-width: 1060px) {
     .learn #keys { display: none; }
     #coach { bottom: 14px; }
-    #track { width: 80px; top: 104px; }
+    #track { width: 80px; }
 }
 @media (max-width: 760px) {
     :root { --panel: 100%; }
@@ -239,4 +251,70 @@ body.folded { grid-template-columns: minmax(0, 1fr) 0px; }
     .folded #coach { bottom: 94px; width: calc(100% - 16px); }
     .folded #coachSay { font-size: .95rem; }
     #fold span, #mini > span { display: block; rotate: 90deg; }
+}
+/* the sailing course in low windows and on phones */
+@media (max-height: 800px), (max-width: 760px) {
+    .note { display: none; }
+}
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 641px) {
+    body.learn:not(.folded) { grid-template-rows: minmax(0, 1fr) max(58dvh, 330px); }
+    .learn #panel { height: 100%; }
+    /* the dial to the left, what it says and the instruments to the right */
+    .learn #school { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 12px; }
+    #school > section { grid-column: 1 / -1; }
+    #school > #cView { display: grid; grid-template: auto 1fr / minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 12px; grid-row: 1; max-height: none; min-height: 0; }
+    #cWheel { grid-row: 1 / -1; width: min(58cqw, 100cqh - 10px); }
+    #cLock { padding: 3px 6px; font-size: .66rem; }
+    #cPoint, #cTack { grid-column: 2; }
+    #cPoint { font-size: 1rem; }
+    #cTack { font-size: .82rem; }
+    #school > .tiles { grid-area: 1 / 2; align-self: end; grid-template-columns: 1fr; border: 0; }
+    #school > .tiles .big { grid-column: auto; }
+    #school > .tiles output { font-size: 1.5rem; }
+}
+@media (max-height: 640px) and (orientation: landscape) {
+    body.learn { --panel: min(620px, 62vw); }
+    body.learn:not(.folded) { grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--panel); }
+    .learn #panel { width: var(--panel); height: 100dvh; border-top: 0; }
+    .learn #school { display: grid; grid-template: repeat(4, auto) minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+    #school > #cView { grid-row: 1 / -1; max-height: none; min-height: 0; border-bottom: 0; }
+    #school > section { grid-column: 2; }
+    #school > #cView { grid-column: 1; }
+}
+/* phones: nothing but the controls */
+@media (max-height: 500px), (max-width: 760px) {
+    #school > section { padding: 5px 0; }
+    #school .ends { display: none; }
+    #school .slider { margin-bottom: 5px; }
+    #school .line button { padding: 7px 4px; font-size: .78rem; line-height: 1.2; }
+    #school .pair { font-size: .76rem; column-gap: 10px; }
+    #school .pair .slider { font-size: inherit; }
+    /* the coach names the exercise, the number is enough here */
+    #cList { grid-template-columns: repeat(5, minmax(26px, 1fr)) auto; counter-reset: lesson; }
+    #cList .lessons button { justify-content: center; counter-increment: lesson; }
+    #cList .lessons button::before { content: counter(lesson); content: counter(lesson) / ""; font-weight: 600; }
+    #cList .lessons .passed:not([aria-pressed="true"])::before { color: var(--stbd); }
+    #cList .lessons :is(b, span) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    #cList .line button { padding-inline: 8px; }
+    /* the picture is small, leave some of it */
+    .learn #track { display: none; }
+    .learn #coach { padding: 6px 10px; }
+    .learn #coach p { margin-top: 1px; font-size: .82rem; line-height: 1.25; }
+}
+@media (max-height: 560px) {
+    #coachName { display: none; }
+    .learn #coach p { font-size: .76rem; }
+}
+@media (max-width: 700px) and (max-height: 640px) and (orientation: landscape) {
+    body.learn { --panel: 66vw; }
+    #cList { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    #cRestart { grid-column: 1 / -1; }
+    #cList .lessons button { padding-inline: 2px; }
+    #school .pair { font-size: .68rem; column-gap: 8px; }
+    #school .pair .slider { min-width: 0; }
+    #school .line button { font-size: .72rem; }
+}
+@media (max-width: 400px) {
+    .learn #topbar { left: 8px; right: 8px; gap: 5px; }
+    .learn #topbar :is(button, span) { padding: 7px 6px; font-size: .76rem; }
 }

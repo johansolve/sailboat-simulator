@@ -3,6 +3,12 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0b1014">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
     <title>{{boat}} – seglingssimulator</title>
     <link rel="stylesheet" href="style.css">
     <script src="lang.js" defer></script>
@@ -30,6 +36,7 @@
             <button type="button" id="reset">Börja om</button>
             <button type="button" id="course" aria-pressed="false">Seglarkurs</button>
             <button type="button" id="phone" hidden>Styr med mobilen</button>
+            <button type="button" id="full" aria-pressed="false" title="Helskärm" aria-label="Helskärm" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path class="out" d="M9 1.500h5.500V7M7 14.500H1.500V9"/><path class="in" d="M15.500 5.500h-5v-5M.5 10.500h5v5"/></svg></button>
         </div>
         <button type="button" id="fold" title="Dölj reglage" aria-label="Dölj reglage"><span>›</span></button>
         <button type="button" id="mini" title="Visa reglage"><span>‹</span><small><span id="miniName">Fart</span> <i>knop</i></small><output id="bspMini"></output></button>
@@ -48,7 +55,9 @@
             <p>Titta på vindrosen. Båten ligger i mitten med fören uppåt, och den blå pilen visar varifrån vinden kommer. Det röda är vindögat. Hamnar pilen där kan du inte segla: seglen fladdrar och farten dör.</p>
             <p class="byPhone">Vindrosen och ratten har du i mobilen. Vrid åt höger så svänger båten åt höger. Släpper du ratten går den sakta tillbaka mot mitten när båten har fart. Seglen skotas automatiskt i början, sedan tar du över dem också.</p>
             <p class="byHand">Ratten sitter runt vindrosen. Dra den runt, eller använd pilarna ← → på tangentbordet. Vrid åt höger så svänger båten åt höger. Släpper du ratten går den sakta tillbaka mot mitten när båten har fart. Mellanslag rätar upp den direkt. Är du van vid rorkult kan du dra i den på båtsymbolen i stället, den går åt motsatt håll mot ratten. Seglen skotas automatiskt i början, sedan tar du över dem också.</p>
-            <p>Kör du fast visar <b>Visa mig</b> hur steget ska göras. Nu styr autopiloten, så ta den tid du behöver.</p>
+            <p class="byPhone">Du ser båten bakifrån, så att du ser vad seglen och kursen gör. Tryck på <b>Vy</b> i mobilen om du hellre vill stå vid ratten, eller för att se dig omkring.</p>
+            <p class="byHand">Du ser båten bakifrån, så att du ser vad seglen och kursen gör. Vill du hellre stå vid ratten väljer du <b>Rorsman</b> högst upp, och med <b>Drönare</b> kommer du tillbaka. Dra i bilden för att se dig omkring.</p>
+            <p>Kör du fast, tryck på <b>Visa mig</b> så ser du hur steget ska göras. Nu styr autopiloten, så ta den tid du behöver.</p>
             <button type="button" id="cStart" class="go byHand">Börja</button>
         </section>
         <p id="keys">← → ratten · ↑ ↓ skotet · Z X fockskot babord och styrbord, skift släpper · mellanslag rak ratt · C kamera</p>
@@ -59,6 +68,16 @@
             <div class="line">
                 <button type="button" id="restartNo" autofocus>Avbryt</button>
                 <button type="button" id="restartYes">Börja om</button>
+            </div>
+        </dialog>
+        <dialog id="homeBox" aria-labelledby="homeTitle">
+            <h2 id="homeTitle">Helskärm på iPad</h2>
+            <p>Simulatorn fungerar bäst om du startar den som app från hemskärmen. Då fyller den hela skärmen.</p>
+            <p>Tryck på Dela i webbläsaren och välj Lägg till på hemskärmen. Öppna sedan simulatorn med den nya ikonen. Har du redan börjat på seglarkursen får du börja om den där.</p>
+            <p>Du kan också köra helskärm direkt i webbläsaren. Nackdelen är att iPad stänger helskärmen när du drar snabbt nedåt, och det är lätt hänt när du vrider ratten eller vyn.</p>
+            <div class="line">
+                <button type="button" id="homeFull">Helskärm ändå</button>
+                <button type="button" id="homeClose" autofocus>Stäng</button>
             </div>
         </dialog>
         <dialog id="phoneBox" aria-labelledby="phoneTitle">
@@ -73,7 +92,7 @@
     </main>
     <aside id="panel" aria-label="Instrument och reglage">
         <div id="school">
-            <section>
+            <section id="cView">
                 <div id="cWheel">
                     <svg id="cDial" viewBox="-160 -160 320 320" role="img" aria-label="Vindbild med ratten runt och rorkulten på båten, dra i någon av dem för att styra"></svg>
                     <button type="button" id="cLock" aria-pressed="false" hidden>Lås rodret</button>
@@ -100,7 +119,7 @@
                 <button type="button" id="cAgain">Börja om steget</button>
                 <button type="button" id="cNext"></button>
             </section>
-            <section>
+            <section id="cList">
                 <div class="lessons"></div>
                 <div class="line"><button type="button" id="cRestart">Börja om kursen</button></div>
                 <p class="note">Simulatorn är inställd efter en viss båt. Varje båttyp beter sig på sitt sätt, så öva också på riktigt.</p>

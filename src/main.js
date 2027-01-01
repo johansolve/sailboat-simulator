@@ -44,7 +44,9 @@ function startRoute() {
 
 function recenter() {
     if (cam.view !== 'helm') {
-        Object.assign(cam, { zoom: 1, az: 152 * DEG * (Math.sign(boat.out.awa) || 1), el: 9 * DEG, dist: VIEW.distance });
+        // in the course from right astern and further back, clear of the coach
+        const [az, el, far] = course.on ? [180, 12, 1.7] : [152, 9, 1];
+        Object.assign(cam, { zoom: 1, az: az * DEG * (Math.sign(boat.out.awa) || 1), el: el * DEG, dist: VIEW.distance * far });
     } else {
         Object.assign(cam, { yaw: 0, tilt: 0 });
     }
@@ -95,6 +97,39 @@ function fold() {
 document.getElementById('fold').addEventListener('click', fold);
 document.getElementById('mini').addEventListener('click', fold);
 
+const page = document.documentElement;
+// what lies below the buttons moves down when they wrap
+const topbar = document.getElementById('topbar');
+new window.ResizeObserver(() => page.style.setProperty('--bar', topbar.offsetHeight + 'px')).observe(topbar);
+
+// older iPads only know the prefixed names, iPhones have neither
+const full = document.getElementById('full');
+const isFull = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+// from the home screen it already fills the screen
+full.hidden = navigator.standalone || !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const enter = () => (page.requestFullscreen || page.webkitRequestFullscreen).call(page);
+// iPads close full screen on a quick swipe down and no page can stop it, they also claim to be Macs
+const iPad = /iPad/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+const homeBox = document.getElementById('homeBox');
+document.getElementById('homeClose').addEventListener('click', () => homeBox.close());
+homeBox.addEventListener('close', () => canvas.focus());
+document.getElementById('homeFull').addEventListener('click', () => {
+    homeBox.close();
+    enter();
+});
+full.addEventListener('click', () => {
+    if (isFull()) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else if (iPad) {
+        homeBox.showModal();
+        return;
+    } else {
+        enter();
+    }
+    canvas.focus();
+});
+['fullscreenchange', 'webkitfullscreenchange'].forEach(e => document.addEventListener(e, () => full.setAttribute('aria-pressed', isFull())));
+
 let seaTimer = 0;
 const panel = new Panel(boat, env, {
     camera: setCamera, recenter, reset, pause,
@@ -121,7 +156,9 @@ const course = new Course(boat, env, {
     enter: () => {
         route.on = false;
         if (state.paused) { pause(); }
-        setCamera('helm');
+        setCamera('drone');
+        // centred once the boat is in place
+        cam.dist = 0;
     },
     leave: () => {
         document.getElementById('autotrim').checked = boat.control.autoTrim = true;
@@ -133,7 +170,7 @@ const course = new Course(boat, env, {
     place: () => {
         boat.step(STEP, world);
         cam.pos = null;
-        if (cam.view === 'helm') { recenter(); }
+        if (cam.view === 'helm' || !cam.dist) { recenter(); }
     },
     sea: (tws, hs, gust) => {
         panel.weather(tws, hs, gust);
@@ -190,7 +227,7 @@ function link() {
 const keys = new Set();
 const takeWheel = () => { if (course.on) { course.nudge('wheel', 0); } else { panel.setPilot('manual'); } };
 addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.target.type === 'range' && e.key.startsWith('Arrow')) { return; }
+    if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey || e.target.type === 'range' && e.key.startsWith('Arrow')) { return; }
     const k = e.key.toLowerCase();
     if (course.on) {
         // steering and sheeting by hand is what is taught

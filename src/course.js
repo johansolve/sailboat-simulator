@@ -376,6 +376,7 @@ export class Course {
         for (const el of this.lists) {
             [...el.children].forEach((b, i) => {
                 b.firstChild.textContent = this.passed.includes(i) ? '✓' : LESSONS[i].extra ? '+' : i + 1;
+                b.classList.toggle('passed', this.passed.includes(i));
                 b.setAttribute('aria-pressed', !this.intro && i === this.lesson);
             });
         }
